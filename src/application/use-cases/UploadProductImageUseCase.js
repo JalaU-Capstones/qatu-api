@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { detectImageMimeType } from '../../domain/utils/imageMagicBytes.js';
 import { ProductImageDTO } from '../dtos/ProductImageDTO.js';
+import { assertNotAdmin } from '../utils/assertNotAdmin.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_IMAGES = 5;
@@ -33,11 +34,12 @@ const errors = {
 };
 
 export class UploadProductImageUseCase {
-  constructor({ productRepository, storageService } = {}) {
+  constructor({ productRepository, storageService, profileRepository } = {}) {
     if (!productRepository) throw new Error('productRepository is required');
     if (!storageService) throw new Error('storageService is required');
     this.productRepository = productRepository;
     this.storageService = storageService;
+    this.profileRepository = profileRepository;
   }
 
   async execute({ productId, sellerId, file, altText = null, position = null, accessToken } = {}) {
@@ -50,6 +52,9 @@ export class UploadProductImageUseCase {
     if (!sellerId) {
       throw errors.validationError('sellerId is required');
     }
+
+    await assertNotAdmin(this.profileRepository, sellerId, 'Administrators cannot manage products');
+
     if (!file || !file.buffer || !file.size) {
       throw errors.validationError('image file is required');
     }

@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { ListSellerProductsUseCase } from '../../application/use-cases/ListSellerProductsUseCase.js';
 import { ProductRepository } from '../../infrastructure/persistence/repositories/ProductRepository.js';
+import { ProfileRepository } from '../../infrastructure/persistence/repositories/ProfileRepository.js';
 import { ProductController } from '../controllers/ProductController.js';
 import { authMiddleware } from '../middleware/authMiddleware.js';
+import { blockAdminRole } from '../middleware/blockAdminRole.js';
 import { requireSellerRole } from '../middleware/requireSellerRole.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import { listSellerProductsSchema } from '../validators/listSellerProductsSchema.js';
@@ -18,6 +20,7 @@ import { listSellerProductsSchema } from '../validators/listSellerProductsSchema
  */
 export function createSellerProductsRouter({
   productRepository = new ProductRepository(),
+  profileRepository = new ProfileRepository(),
   listSellerProductsUseCase,
   productController,
 } = {}) {
@@ -27,6 +30,7 @@ export function createSellerProductsRouter({
     listSellerProductsUseCase ||
     new ListSellerProductsUseCase({
       productRepository,
+      profileRepository,
     });
 
   const controller =
@@ -40,7 +44,11 @@ export function createSellerProductsRouter({
   router.get(
     '/products',
     authMiddleware,
-    requireSellerRole(),
+    requireSellerRole({ profileRepository }),
+    blockAdminRole({
+      profileRepository,
+      message: 'Administrators cannot manage products',
+    }),
     validateRequest(listSellerProductsSchema, { source: 'query' }),
     (req, res, next) => controller.listSellerProducts(req, res, next)
   );

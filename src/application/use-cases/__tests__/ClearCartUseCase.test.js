@@ -19,4 +19,22 @@ describe('ClearCartUseCase', () => {
 
     expect(cartRepository.clearCart).toHaveBeenCalledWith(userId);
   });
+
+  it('rejects administrator users with 403 FORBIDDEN', async () => {
+    const cartRepository = {
+      clearCart: vi.fn(),
+    };
+    const profileRepository = {
+      getRoleNames: vi.fn().mockResolvedValue(['admin']),
+    };
+
+    const useCase = new ClearCartUseCase({ cartRepository, profileRepository });
+
+    await expect(useCase.execute({ userId })).rejects.toMatchObject({
+      message: 'Administrators cannot perform cart operations',
+      code: 'FORBIDDEN',
+      statusCode: 403,
+    });
+    expect(cartRepository.clearCart).not.toHaveBeenCalled();
+  });
 });

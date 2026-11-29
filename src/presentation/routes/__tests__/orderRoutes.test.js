@@ -22,9 +22,11 @@ describe('Order Routes Integration - /v1/orders', () => {
   let mockCreateOrderUseCase;
 
   const buyerId = '00000000-0000-4000-8000-000000000002';
+  const adminId = '00000000-0000-4000-8000-000000000099';
   const orderId = '9d1e2f3a-4b5c-6d7e-8f9a-0b1c2d3e4f5a';
 
   const validToken = 'fake-valid-supabase-token';
+  const adminToken = 'fake-admin-supabase-token';
   const invalidToken = 'fake-invalid-supabase-token';
 
   const sampleOrder = new Order({
@@ -59,6 +61,19 @@ describe('Order Routes Integration - /v1/orders', () => {
           error: null,
         };
       }
+      if (token === adminToken) {
+        return {
+          data: {
+            user: {
+              id: adminId,
+              email: 'admin@example.com',
+              role: 'authenticated',
+              user_metadata: { role: 'admin' },
+            },
+          },
+          error: null,
+        };
+      }
       return {
         data: { user: null },
         error: { message: 'invalid' },
@@ -77,7 +92,12 @@ describe('Order Routes Integration - /v1/orders', () => {
       execute: vi.fn(),
     };
 
+    const mockProfileRepository = {
+      getRoleNames: vi.fn(async (id) => (id === adminId ? ['admin'] : ['buyer'])),
+    };
+
     const orderRoutes = createOrderRouter({
+      profileRepository: mockProfileRepository,
       listOrdersUseCase: mockListOrdersUseCase,
       getOrderByIdUseCase: mockGetOrderByIdUseCase,
       createOrderUseCase: mockCreateOrderUseCase,
@@ -357,6 +377,19 @@ describe('Order Routes Integration - /v1/orders', () => {
 
       expect(res.status).toBe(401);
       expect(res.body.error.code).toBe('UNAUTHORIZED');
+      expect(mockCreateOrderUseCase.execute).not.toHaveBeenCalled();
+    });
+
+    it('returns 403 FORBIDDEN when user has admin role', async () => {
+      const res = await request(app)
+        .post('/v1/orders')
+        .set('Cookie', cookieSession(adminToken))
+        .set('X-CSRF-Token', csrfToken)
+        .send(validBody);
+
+      expect(res.status).toBe(403);
+      expect(res.body.error.code).toBe('FORBIDDEN');
+      expect(res.body.error.message).toBe('Administrators cannot create orders');
       expect(mockCreateOrderUseCase.execute).not.toHaveBeenCalled();
     });
 

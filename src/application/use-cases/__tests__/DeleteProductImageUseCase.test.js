@@ -367,4 +367,30 @@ describe('DeleteProductImageUseCase', () => {
     expect(storageService.deleteProductImage).toHaveBeenCalledTimes(1);
     expect(storageService.deleteProductImage).toHaveBeenCalledWith(ACCESS_TOKEN, image().path);
   });
+
+  it('17. rejects administrator users with 403 FORBIDDEN', async () => {
+    const profileRepository = {
+      getRoleNames: vi.fn().mockResolvedValue(['admin']),
+    };
+    const adminUseCase = new DeleteProductImageUseCase({
+      productRepository,
+      storageService,
+      profileRepository,
+    });
+
+    await expect(
+      adminUseCase.execute({
+        productId: PRODUCT_ID,
+        imageId: IMAGE_ID,
+        sellerId: SELLER_ID,
+        accessToken: ACCESS_TOKEN,
+      })
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      statusCode: 403,
+      message: 'Administrators cannot manage products',
+    });
+    expect(productRepository.findById).not.toHaveBeenCalled();
+    expect(storageService.deleteProductImage).not.toHaveBeenCalled();
+  });
 });

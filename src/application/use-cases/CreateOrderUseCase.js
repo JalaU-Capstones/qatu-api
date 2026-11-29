@@ -5,6 +5,7 @@ import {
 } from '../../domain/errors/CheckoutErrors.js';
 import { buildOrderPlacedEvent } from '../../domain/events/OrderPlaced.js';
 import { OrderDetailDTO } from '../dtos/OrderDTO.js';
+import { assertNotAdmin } from '../utils/assertNotAdmin.js';
 
 /**
  * Checkout: cart → order in one transaction (stock, payment, outbox event, empty cart).
@@ -19,6 +20,7 @@ export class CreateOrderUseCase {
     orderRepository,
     paymentRepository,
     outboxRepository,
+    profileRepository,
   } = {}) {
     const dependencies = {
       transactionManager,
@@ -40,9 +42,16 @@ export class CreateOrderUseCase {
     this.orderRepository = orderRepository;
     this.paymentRepository = paymentRepository;
     this.outboxRepository = outboxRepository;
+    this.profileRepository = profileRepository;
   }
 
   async execute(requestDto) {
+    await assertNotAdmin(
+      this.profileRepository,
+      requestDto.buyerId,
+      'Administrators cannot create orders'
+    );
+
     const order = await this.transactionManager.run(async (transaction) => {
       const lines = await this.cartRepository.findCheckoutLines(requestDto.buyerId, {
         transaction,

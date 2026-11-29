@@ -14,6 +14,7 @@ import { ProductRepository } from '../../infrastructure/persistence/repositories
 import { ProfileRepository } from '../../infrastructure/persistence/repositories/ProfileRepository.js';
 import { OrderController } from '../controllers/OrderController.js';
 import { authMiddleware } from '../middleware/authMiddleware.js';
+import { blockAdminRole } from '../middleware/blockAdminRole.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import { createOrderSchema } from '../validators/createOrderSchema.js';
 import { listOrdersSchema } from '../validators/listOrdersSchema.js';
@@ -33,7 +34,8 @@ export function createOrderRouter({
   const listUC = listOrdersUseCase || new ListOrdersUseCase({ orderRepository, profileRepository });
   const getByIdUC =
     getOrderByIdUseCase || new GetOrderByIdUseCase({ orderRepository, profileRepository });
-  const createUC = createOrderUseCase || buildDefaultCreateOrderUseCase({ orderRepository });
+  const createUC =
+    createOrderUseCase || buildDefaultCreateOrderUseCase({ orderRepository, profileRepository });
   const updateStatusUC =
     updateOrderStatusUseCase ||
     new UpdateOrderStatusUseCase({
@@ -53,8 +55,15 @@ export function createOrderRouter({
     });
 
   // POST /v1/orders — CSRF via global middleware for cookie sessions.
-  router.post('/', authMiddleware, validateRequest(createOrderSchema), (req, res, next) =>
-    controller.createOrder(req, res, next)
+  router.post(
+    '/',
+    authMiddleware,
+    blockAdminRole({
+      profileRepository,
+      message: 'Administrators cannot create orders',
+    }),
+    validateRequest(createOrderSchema),
+    (req, res, next) => controller.createOrder(req, res, next)
   );
 
   router.get(
@@ -76,7 +85,10 @@ export function createOrderRouter({
   return router;
 }
 
-function buildDefaultCreateOrderUseCase({ orderRepository }) {
+function buildDefaultCreateOrderUseCase({
+  orderRepository,
+  profileRepository = new ProfileRepository(),
+}) {
   return new CreateOrderUseCase({
     transactionManager: new SequelizeTransactionManager(),
     cartRepository: new CartRepository(),
@@ -85,6 +97,7 @@ function buildDefaultCreateOrderUseCase({ orderRepository }) {
     orderRepository,
     paymentRepository: new PaymentRepository(),
     outboxRepository: new OutboxRepository(),
+    profileRepository,
   });
 }
 

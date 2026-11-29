@@ -385,4 +385,24 @@ describe('UpdateProductUseCase', () => {
 
     expect(result.data.price).toBe(99.99);
   });
+
+  it('rejects administrator users with 403 FORBIDDEN', async () => {
+    const profileRepository = {
+      getRoleNames: vi.fn().mockResolvedValue(['admin']),
+    };
+    const adminUseCase = new UpdateProductUseCase({ productRepository, profileRepository });
+
+    await expect(
+      adminUseCase.execute({
+        productId: PRODUCT_ID,
+        sellerId: SELLER_ID,
+        fields: { price: 99.99 },
+      })
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      statusCode: 403,
+      message: 'Administrators cannot manage products',
+    });
+    expect(productRepository.findById).not.toHaveBeenCalled();
+  });
 });

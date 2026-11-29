@@ -1,3 +1,4 @@
+import { ROLES } from '../../domain/constants/roles.js';
 import { ProfileRepository } from '../../infrastructure/persistence/repositories/ProfileRepository.js';
 
 /**
@@ -28,10 +29,17 @@ export function requireSellerRole({ profileRepository = new ProfileRepository() 
         return next(err);
       }
 
-      const roleNames = await profileRepository.getRoleNames(userId);
+      const roleNames = req.user?.roles || (await profileRepository.getRoleNames(userId));
       req.user.roles = roleNames;
 
-      if (!roleNames.includes('seller')) {
+      if (roleNames.includes(ROLES.ADMIN)) {
+        const err = new Error('Administrators are not allowed to perform seller operations');
+        err.code = 'FORBIDDEN';
+        err.statusCode = 403;
+        return next(err);
+      }
+
+      if (!roleNames.includes(ROLES.SELLER)) {
         const err = new Error('Seller role required');
         err.code = 'FORBIDDEN';
         err.statusCode = 403;

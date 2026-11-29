@@ -1,14 +1,16 @@
 import { CannotBuyOwnProductError } from '../../domain/errors/CheckoutErrors.js';
 // eslint-disable-next-line no-unused-vars
 import { AddToCartRequestDTO, AddToCartResponseDTO } from '../dtos/AddToCartDTO.js';
+import { assertNotAdmin } from '../utils/assertNotAdmin.js';
 
 export class AddToCartUseCase {
   /**
    * @param {Object} dependencies
    * @param {import('../../domain/repositories/ICartRepository.js').ICartRepository} dependencies.cartRepository
    * @param {import('../../domain/repositories/IProductRepository.js').IProductRepository} dependencies.productRepository
+   * @param {import('../../domain/repositories/IProfileRepository.js').IProfileRepository} [dependencies.profileRepository]
    */
-  constructor({ cartRepository, productRepository } = {}) {
+  constructor({ cartRepository, productRepository, profileRepository } = {}) {
     if (!cartRepository) {
       throw new Error('cartRepository is required');
     }
@@ -17,6 +19,7 @@ export class AddToCartUseCase {
     }
     this.cartRepository = cartRepository;
     this.productRepository = productRepository;
+    this.profileRepository = profileRepository;
   }
 
   /**
@@ -27,6 +30,12 @@ export class AddToCartUseCase {
    */
   async execute(requestDto) {
     const { userId, productId, quantity: delta } = requestDto;
+
+    await assertNotAdmin(
+      this.profileRepository,
+      userId,
+      'Administrators cannot perform cart operations'
+    );
 
     const product = await this.productRepository.findById(productId);
 

@@ -200,4 +200,21 @@ describe('UnpublishProductUseCase', () => {
 
     expect(result.data.state).toBe('unpublished');
   });
+
+  it('rejects administrator users with 403 FORBIDDEN', async () => {
+    const profileRepository = {
+      getRoleNames: vi.fn().mockResolvedValue(['admin']),
+    };
+    const adminUseCase = new UnpublishProductUseCase({ productRepository, profileRepository });
+
+    await expect(
+      adminUseCase.execute({ productId: PRODUCT_ID, sellerId: SELLER_ID })
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      statusCode: 403,
+      message: 'Administrators cannot manage products',
+    });
+    expect(productRepository.findById).not.toHaveBeenCalled();
+    expect(productRepository.unpublish).not.toHaveBeenCalled();
+  });
 });

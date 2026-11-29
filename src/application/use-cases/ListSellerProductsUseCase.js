@@ -1,14 +1,16 @@
 import { ProductListItemDTO } from '../dtos/ProductListDTO.js';
+import { assertNotAdmin } from '../utils/assertNotAdmin.js';
 
 export class ListSellerProductsUseCase {
   /**
-   * @param {{ productRepository: import('../../domain/repositories/IProductRepository.js').IProductRepository }} deps
+   * @param {{ productRepository: import('../../domain/repositories/IProductRepository.js').IProductRepository, profileRepository?: import('../../domain/repositories/IProfileRepository.js').IProfileRepository }} deps
    */
-  constructor({ productRepository } = {}) {
+  constructor({ productRepository, profileRepository } = {}) {
     if (!productRepository) {
       throw new Error('productRepository is required');
     }
     this.productRepository = productRepository;
+    this.profileRepository = profileRepository;
   }
 
   /**
@@ -23,6 +25,8 @@ export class ListSellerProductsUseCase {
       err.statusCode = 400;
       throw err;
     }
+
+    await assertNotAdmin(this.profileRepository, sellerId, 'Administrators cannot manage products');
 
     const safePage = Number.isFinite(Number(page)) && Number(page) >= 1 ? Number(page) : 1;
     const requestedLimit = Number.isFinite(Number(limit)) ? Number(limit) : 20;
