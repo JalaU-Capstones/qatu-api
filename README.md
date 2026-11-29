@@ -307,6 +307,8 @@ The REST API contract is defined using **OpenAPI 3.1.0** and served interactivel
 
 Detailed documentation is available in the `.docs/` directory:
 
+- [Audit Logging](.docs/AUDIT-LOGGING.md) — Dual sink architecture (PostgreSQL database + rotated/redacted JSONL file sink), transactional persistence, allowlisted events, privacy/redaction, and admin query endpoint (SP-30 / ADR-031).
+- [Time Zone & Locale](.docs/TIME-ZONE-HANDLING.md) — Canonical UTC ISO-8601 storage and serialization, deterministic locale and IANA time-zone resolution hierarchy, and client presentation coordination (SP-29 / ADR-030).
 - [Containerization](.docs/CONTAINERIZATION.md) — Docker multi-stage build, compose topology (dev/prod/dev-tools), deployment modes, debugging, and CI/CD publishing.
 - [Architecture](.docs/ARCHITECTURE.md) — Onion Architecture, layers, dependency rule, folder structure, cross-cutting concerns, and testing strategy.
 - [Checkout and Messaging](.docs/CHECKOUT.md) — US-10 checkout transaction, transactional outbox, RabbitMQ topology, error codes, local setup, tests and performance baseline.

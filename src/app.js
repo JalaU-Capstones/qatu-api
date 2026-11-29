@@ -11,6 +11,7 @@ import {
   createAuthLimiter,
   createPublicLimiter,
 } from './presentation/middleware/rateLimiter.js';
+import { timeZoneMiddleware } from './presentation/middleware/timeZoneMiddleware.js';
 import { adminAuditLogRouter } from './presentation/routes/adminAuditLogRoutes.js';
 import { adminCategoryRouter } from './presentation/routes/adminCategoryRoutes.js';
 import { adminReportRouter } from './presentation/routes/adminReportRoutes.js';
@@ -96,6 +97,9 @@ export function createApp({
 
   // CSRF Protection (verifies X-CSRF-Token on mutating requests that authenticate via cookies)
   app.use(csrfMiddleware);
+
+  // Time Zone & Locale Resolution (ADR-030)
+  app.use(timeZoneMiddleware);
 
   // API Routes
   app.use('/v1/auth', authTierLimiter, authRoutes);
