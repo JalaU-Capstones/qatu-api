@@ -2,7 +2,7 @@ getOrClear:
   get:
     operationId: getCart
     summary: Get current user's cart
-    description: Returns all items in the authenticated user's shopping cart.
+    description: Returns all items in the authenticated user's shopping cart. Administrators cannot perform cart operations.
     tags:
       - cart
     parameters:
@@ -79,13 +79,15 @@ getOrClear:
                     timestamp: '2026-10-14T12:00:00.000Z'
       '401':
         $ref: '../components/responses/errors.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses/errors.yaml#/Forbidden'
       '500':
         $ref: '../components/responses/errors.yaml#/InternalServerError'
 
   delete:
     operationId: clearCart
     summary: Clear the cart
-    description: Removes all items from the authenticated user's cart.
+    description: Removes all items from the authenticated user's cart. Administrators cannot perform cart operations.
     tags:
       - cart
     parameters:
@@ -95,6 +97,8 @@ getOrClear:
         description: Cart cleared successfully.
       '401':
         $ref: '../components/responses/errors.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses/errors.yaml#/Forbidden'
       '500':
         $ref: '../components/responses/errors.yaml#/InternalServerError'
 
@@ -106,6 +110,7 @@ add:
       Adds a product to the cart. If the product is already in the cart,
       the quantity is incremented by the requested amount.
       If `quantity` is omitted, it defaults to 1. The operation is idempotent in shape but not in effect: calling it twice with `quantity: 1` results in `quantity: 2` (upsert semantics).
+      Administrators cannot perform cart operations.
     tags:
       - cart
     parameters:
@@ -151,6 +156,8 @@ add:
         $ref: '../components/responses/errors.yaml#/BadRequest'
       '401':
         $ref: '../components/responses/errors.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses/errors.yaml#/Forbidden'
       '404':
         $ref: '../components/responses/errors.yaml#/NotFound'
       '422':
@@ -184,7 +191,7 @@ updateOrRemove:
   patch:
     operationId: updateCartItem
     summary: Update cart item quantity
-    description: Updates the quantity of a specific item in the cart.
+    description: Updates the quantity of a specific item in the cart. Administrators cannot perform cart operations.
     tags:
       - cart
     parameters:
@@ -220,6 +227,8 @@ updateOrRemove:
         $ref: '../components/responses/errors.yaml#/BadRequest'
       '401':
         $ref: '../components/responses/errors.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses/errors.yaml#/Forbidden'
       '404':
         $ref: '../components/responses/errors.yaml#/NotFound'
       '422':
@@ -244,7 +253,7 @@ updateOrRemove:
   delete:
     operationId: removeCartItem
     summary: Remove item from cart
-    description: Removes a specific item from the authenticated user's cart.
+    description: Removes a specific item from the authenticated user's cart. Administrators cannot perform cart operations.
     tags:
       - cart
     parameters:
@@ -255,6 +264,8 @@ updateOrRemove:
         description: Item removed from cart.
       '401':
         $ref: '../components/responses/errors.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses/errors.yaml#/Forbidden'
       '404':
         $ref: '../components/responses/errors.yaml#/NotFound'
       '500':

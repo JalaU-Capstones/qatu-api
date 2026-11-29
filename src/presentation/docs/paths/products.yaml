@@ -98,6 +98,7 @@ create:
     summary: Create a product
     description: |
       Creates a new product in draft status. Requires `seller` role.
+      Administrators cannot manage products.
       The product is not publicly visible until published via `PATCH /products/:id/publish`.
     tags:
       - products
@@ -220,6 +221,7 @@ update:
     summary: Update a product
     description: |
       Updates a product by ID. Only the seller who owns the product may update it.
+      Administrators cannot manage products.
       All fields are optional; supply only the fields to change.
     tags:
       - products
@@ -342,7 +344,7 @@ delete:
   delete:
     operationId: deleteProduct
     summary: Delete a product
-    description: Deletes a product by ID. Only the owning seller may delete it.
+    description: Deletes a product by ID. Only the owning seller may delete it. Administrators cannot manage products.
     tags:
       - products
     parameters:
@@ -366,7 +368,7 @@ publish:
     summary: Publish a product
     description: |
       Changes a product's status from `draft` to `published`, making it visible in the public catalog.
-      Only the owning seller may publish it.
+      Only the owning seller may publish it. Administrators cannot manage products.
       The product must have at least one image uploaded.
     tags:
       - products
@@ -389,7 +391,7 @@ publish:
       '401':
         $ref: '../components/responses/errors.yaml#/Unauthorized'
       '403':
-        description: The authenticated seller does not own this product.
+        description: Forbidden — caller is not the owning seller, or is an administrator.
         content:
           application/json:
             schema:
@@ -401,6 +403,14 @@ publish:
                   error:
                     code: 'FORBIDDEN'
                     message: 'You do not own this product'
+                  meta:
+                    timestamp: '2026-10-14T12:00:00.000Z'
+              adminForbidden:
+                summary: Administrator restricted from managing products
+                value:
+                  error:
+                    code: 'FORBIDDEN'
+                    message: 'Administrators are not allowed to perform seller operations'
                   meta:
                     timestamp: '2026-10-14T12:00:00.000Z'
       '404':
@@ -448,7 +458,7 @@ unpublish:
       hiding it from the public catalog. The product can be re-published
       via `PATCH /products/:id/publish` — `published_at` is preserved
       across the unpublish/republish cycle.
-      Only the owning seller may unpublish it.
+      Only the owning seller may unpublish it. Administrators cannot manage products.
     tags:
       - products
     parameters:
@@ -472,7 +482,7 @@ unpublish:
       '401':
         $ref: '../components/responses/errors.yaml#/Unauthorized'
       '403':
-        description: The authenticated seller does not own this product.
+        description: Forbidden — caller is not the owning seller, or is an administrator.
         content:
           application/json:
             schema:
@@ -484,6 +494,14 @@ unpublish:
                   error:
                     code: 'FORBIDDEN'
                     message: 'You do not own this product'
+                  meta:
+                    timestamp: '2026-10-14T12:00:00.000Z'
+              adminForbidden:
+                summary: Administrator restricted from managing products
+                value:
+                  error:
+                    code: 'FORBIDDEN'
+                    message: 'Administrators are not allowed to perform seller operations'
                   meta:
                     timestamp: '2026-10-14T12:00:00.000Z'
       '404':
@@ -514,7 +532,7 @@ sellerList:
     summary: List my products (seller)
     description: |
       Returns a paginated list of all products belonging to the authenticated seller,
-      including drafts. Requires `seller` role.
+      including drafts. Requires `seller` role. Administrators cannot manage products.
     tags:
       - products
     parameters:

@@ -34,7 +34,7 @@ Unauthorized:
               timestamp: '2026-10-14T12:00:00.000Z'
 
 Forbidden:
-  description: Forbidden — authenticated user lacks required permissions or role.
+  description: Forbidden — authenticated user lacks required permissions or role, or administrators are restricted from performing this operation.
   content:
     application/json:
       schema:
@@ -46,6 +46,14 @@ Forbidden:
             error:
               code: 'FORBIDDEN'
               message: 'You do not have permission to perform this action.'
+            meta:
+              timestamp: '2026-10-14T12:00:00.000Z'
+        adminRestricted:
+          summary: Administrator restricted from operation
+          value:
+            error:
+              code: 'FORBIDDEN'
+              message: 'Administrators cannot perform cart operations'
             meta:
               timestamp: '2026-10-14T12:00:00.000Z'
 
