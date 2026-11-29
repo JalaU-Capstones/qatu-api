@@ -1,0 +1,73 @@
+xLocale:
+  name: X-Locale
+  in: header
+  required: false
+  description: |
+    Preferred **BCP 47** locale tag used for language-sensitive formatting of
+    dates, numbers, and messages in the response.
+
+    **Resolution order (ADR-030):**
+    1. Authenticated user's saved profile `locale` (highest priority).
+    2. `X-Locale` request header (this parameter).
+    3. `Accept-Language` request header (first valid tag wins).
+    4. Fallback: `en`.
+
+    If the value is missing, unrecognised, or not supported by the Node.js
+    `Intl` runtime, the server silently falls back to the next candidate — the
+    request is **never** rejected due to an invalid locale.
+
+    The server always echoes the resolved locale in the `X-Resolved-Locale`
+    response header so clients can confirm what was applied.
+
+    **Latin American examples:**
+    | Locale  | Description               |
+    | ------- | ------------------------- |
+    | `es`    | Spanish (generic)         |
+    | `es-CO` | Spanish — Colombia        |
+    | `es-MX` | Spanish — Mexico          |
+    | `es-AR` | Spanish — Argentina       |
+    | `es-PE` | Spanish — Peru            |
+    | `es-CL` | Spanish — Chile           |
+    | `pt-BR` | Portuguese — Brazil       |
+  schema:
+    type: string
+    pattern: '^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$'
+    example: 'es-PE'
+
+xTimezone:
+  name: X-Timezone
+  in: header
+  required: false
+  description: |
+    **IANA time zone identifier** used to interpret wall-clock times for the
+    client's local context. All canonical timestamps in API request/response
+    bodies remain in UTC ISO-8601 (`Z`) regardless of this header; the header
+    only affects human-readable formatting when the endpoint explicitly produces
+    localised output (e.g., exported documents).
+
+    **Resolution order (ADR-030):**
+    1. Authenticated user's saved profile `timezone` preference (highest priority).
+    2. `X-Timezone` request header (this parameter).
+    3. `?timezone` query parameter (fallback for clients that cannot set custom headers).
+    4. Fallback: `UTC`.
+
+    If the value is missing or not a valid IANA identifier, the server silently
+    falls back to the next candidate — the request is **never** rejected due to
+    an invalid time zone.
+
+    The server always echoes the resolved time zone in the `X-Resolved-Timezone`
+    response header so clients can confirm what was applied.
+
+    **Latin American IANA time zones:**
+    | Identifier                       | Description                           |
+    | -------------------------------- | ------------------------------------- |
+    | `America/Lima`                   | Peru (UTC-5, no DST)                  |
+    | `America/Bogota`                 | Colombia (UTC-5, no DST)              |
+    | `America/Mexico_City`            | Mexico Central (UTC-6/UTC-5 w/ DST)   |
+    | `America/Argentina/Buenos_Aires` | Argentina (UTC-3, no DST)             |
+    | `America/Sao_Paulo`              | Brazil East (UTC-3/UTC-2 w/ DST)      |
+    | `America/Santiago`               | Chile (UTC-4/UTC-3 w/ DST)            |
+    | `America/La_Paz`                 | Bolivia (UTC-4, no DST)               |
+  schema:
+    type: string
+    example: 'America/Lima'

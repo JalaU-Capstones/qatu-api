@@ -53,9 +53,12 @@ describe('Platform-wide Time Zone & Locale Integration (SP-29 / ADR-030)', () =>
 
     // Canonical UTC ISO-8601 timestamp must end in 'Z'
     expect(res.body.meta.timestamp).toMatch(ISO_8601_UTC_REGEX);
+    // Echo headers
+    expect(res.headers['x-resolved-timezone']).toBe('America/La_Paz');
+    expect(res.headers['x-resolved-locale']).toBe('es-BO');
   });
 
-  it('safely handles invalid locale and time-zone headers without errors or mutations', async () => {
+  it('safely handles invalid locale and time-zone headers with fallbacks', async () => {
     const res = await request(app)
       .get('/v1/categories')
       .set('X-Timezone', 'Completely/Bogus_Zone')
@@ -63,5 +66,30 @@ describe('Platform-wide Time Zone & Locale Integration (SP-29 / ADR-030)', () =>
 
     expect(res.status).toBe(200);
     expect(res.body.meta.timestamp).toMatch(ISO_8601_UTC_REGEX);
+    expect(res.headers['x-resolved-timezone']).toBe('UTC');
+    expect(res.headers['x-resolved-locale']).toBe('en');
+  });
+
+  it('correctly resolves multiple Latin American locales and time zones via headers', async () => {
+    const latamCases = [
+      { locale: 'es-CO', timeZone: 'America/Bogota' },
+      { locale: 'es-MX', timeZone: 'America/Mexico_City' },
+      { locale: 'es-AR', timeZone: 'America/Argentina/Buenos_Aires' },
+      { locale: 'pt-BR', timeZone: 'America/Sao_Paulo' },
+      { locale: 'es-CL', timeZone: 'America/Santiago' },
+      { locale: 'es-PE', timeZone: 'America/Lima' },
+    ];
+
+    for (const testCase of latamCases) {
+      const res = await request(app)
+        .get('/v1/categories')
+        .set('X-Locale', testCase.locale)
+        .set('X-Timezone', testCase.timeZone);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['x-resolved-locale']).toBe(testCase.locale);
+      expect(res.headers['x-resolved-timezone']).toBe(testCase.timeZone);
+      expect(res.body.meta.timestamp).toMatch(ISO_8601_UTC_REGEX);
+    }
   });
 });

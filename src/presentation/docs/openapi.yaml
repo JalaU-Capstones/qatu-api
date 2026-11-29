@@ -15,6 +15,12 @@ info:
     - **Authenticated endpoints** (`/v1/cart`, `/v1/orders`, `/v1/conversations`, `/v1/seller/*`, `/v1/seller-applications`, `/v1/admin/*`, `/v1/auth/me`, `/v1/profiles/me`): **1000 requests/minute**.
 
     Every rate-limited response includes `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers (plus `Retry-After` on `429 Too Many Requests`).
+
+    **Localization & Time Zones (ADR-030):**
+    - All canonical timestamps stored and serialized in request/response bodies remain in strict UTC ISO-8601 (`Z`).
+    - Clients can send `X-Locale` (BCP 47 tag, e.g. `es-PE`, `es-CO`, `es-MX`, `pt-BR`) and `X-Timezone` (IANA timezone identifier, e.g. `America/Lima`, `America/Bogota`, `America/Mexico_City`).
+    - Resolution order: Authenticated user profile preference -> Request headers (`X-Locale`, `Accept-Language`, `X-Timezone`) -> Deterministic fallbacks (`en` / `UTC`).
+    - Every response echoes the effective settings in `X-Resolved-Locale` and `X-Resolved-Timezone` headers.
   contact:
     name: Qatu Team — Group 2
     url: https://gitlab.com/jala-university1/cohort-5/ES.CSSD-245.GA.T2.26.M2/SD/group-b/grupo-2
@@ -335,6 +341,10 @@ components:
       $ref: './components/parameters/path-ids.yaml#/sellerId'
     csrfToken:
       $ref: './components/parameters/csrf-token.yaml#/csrfToken'
+    xLocale:
+      $ref: './components/parameters/locale-timezone.yaml#/xLocale'
+    xTimezone:
+      $ref: './components/parameters/locale-timezone.yaml#/xTimezone'
 
   responses:
     BadRequest:

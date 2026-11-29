@@ -3,10 +3,13 @@ import { ExchangeOAuthTokenUseCase } from '../../application/use-cases/ExchangeO
 import { GetCurrentUserUseCase } from '../../application/use-cases/GetCurrentUserUseCase.js';
 import { LoginUseCase } from '../../application/use-cases/LoginUseCase.js';
 import { LogoutUseCase } from '../../application/use-cases/LogoutUseCase.js';
+import { RecordAuditEventUseCase } from '../../application/use-cases/RecordAuditEventUseCase.js';
 import { RefreshSessionUseCase } from '../../application/use-cases/RefreshSessionUseCase.js';
 import { RegisterBuyerUseCase } from '../../application/use-cases/RegisterBuyerUseCase.js';
 import { SupabaseAuthService } from '../../infrastructure/auth/SupabaseAuthService.js';
 import { supabase } from '../../infrastructure/config/supabase.js';
+import { AuditFileSink } from '../../infrastructure/logging/AuditFileSink.js';
+import { AuditLogRepository } from '../../infrastructure/persistence/repositories/AuditLogRepository.js';
 import { ProfileRepository } from '../../infrastructure/persistence/repositories/ProfileRepository.js';
 import { AuthController } from '../controllers/AuthController.js';
 import { OAuthController } from '../controllers/OAuthController.js';
@@ -20,12 +23,15 @@ import { registerSchema } from '../validators/registerSchema.js';
 export function createAuthRouter({
   authService = new SupabaseAuthService({ client: supabase }),
   profileRepository = new ProfileRepository(),
+  auditLogRepository,
+  auditFileSink,
   registerBuyerUseCase,
   loginUseCase,
   getCurrentUserUseCase,
   refreshSessionUseCase,
   logoutUseCase,
   exchangeOAuthTokenUseCase,
+  recordAuditEventUseCase,
   authController,
   oauthController,
 } = {}) {
@@ -71,6 +77,16 @@ export function createAuthRouter({
       profileRepository,
     });
 
+  // Wire up audit recording — default to real sinks; allow injection for tests
+  const auditRepoInstance = auditLogRepository || new AuditLogRepository();
+  const auditSinkInstance = auditFileSink !== undefined ? auditFileSink : new AuditFileSink();
+  const recordAuditUC =
+    recordAuditEventUseCase ||
+    new RecordAuditEventUseCase({
+      auditLogRepository: auditRepoInstance,
+      auditFileSink: auditSinkInstance,
+    });
+
   const controller =
     authController ||
     new AuthController({
@@ -79,6 +95,7 @@ export function createAuthRouter({
       getCurrentUserUseCase: getCurrentUserUC,
       refreshSessionUseCase: refreshSessionUC,
       logoutUseCase: logoutUC,
+      recordAuditEventUseCase: recordAuditUC,
     });
 
   const oauthCtrl =

@@ -1,5 +1,10 @@
 import { LoginRequestDTO } from '../../application/dtos/LoginDTO.js';
 import { RegisterRequestDTO } from '../../application/dtos/RegisterDTO.js';
+import {
+  AUDIT_ACTIONS,
+  AUDIT_EVENT_TYPES,
+  AUDIT_OUTCOMES,
+} from '../../domain/constants/auditLogEvents.js';
 import { clearSessionCookies, setSessionCookies } from '../../infrastructure/auth/cookieHelper.js';
 import { generateCsrfToken } from '../../infrastructure/auth/csrfHelper.js';
 
@@ -11,6 +16,7 @@ export class AuthController {
    * @param {import('../../application/use-cases/GetCurrentUserUseCase.js').GetCurrentUserUseCase} [dependencies.getCurrentUserUseCase]
    * @param {import('../../application/use-cases/RefreshSessionUseCase.js').RefreshSessionUseCase} [dependencies.refreshSessionUseCase]
    * @param {import('../../application/use-cases/LogoutUseCase.js').LogoutUseCase} [dependencies.logoutUseCase]
+   * @param {import('../../application/use-cases/RecordAuditEventUseCase.js').RecordAuditEventUseCase} [dependencies.recordAuditEventUseCase]
    */
   constructor({
     registerBuyerUseCase,
@@ -18,6 +24,7 @@ export class AuthController {
     getCurrentUserUseCase,
     refreshSessionUseCase,
     logoutUseCase,
+    recordAuditEventUseCase = null,
   } = {}) {
     if (!registerBuyerUseCase) {
       throw new Error('registerBuyerUseCase is required');
@@ -27,6 +34,20 @@ export class AuthController {
     this.getCurrentUserUseCase = getCurrentUserUseCase;
     this.refreshSessionUseCase = refreshSessionUseCase;
     this.logoutUseCase = logoutUseCase;
+    this.recordAuditEventUseCase = recordAuditEventUseCase;
+  }
+
+  /**
+   * Fire-and-forget helper: records an audit event without blocking the response.
+   * File-sink and DB errors are swallowed so they never impact the core request.
+   *
+   * @param {Object} eventInput - Audit event data
+   */
+  _auditAsync(eventInput) {
+    if (!this.recordAuditEventUseCase) return;
+    this.recordAuditEventUseCase.execute(eventInput).catch(() => {
+      // Intentionally silent: audit failures must not affect the request
+    });
   }
 
   /**
@@ -37,7 +58,7 @@ export class AuthController {
    */
   async register(req, res, next) {
     try {
-      const payload = req.validatedBody || req.body;
+      const payload = req?.validatedBody || req?.body;
       const requestDto = new RegisterRequestDTO(payload);
 
       const { response, session } = await this.registerBuyerUseCase.execute(requestDto);
@@ -49,8 +70,28 @@ export class AuthController {
         csrfToken,
       });
 
+      this._auditAsync({
+        actor_id: response?.user?.id ?? null,
+        event_type: AUDIT_EVENT_TYPES.SECURITY_AUTHENTICATION,
+        action: AUDIT_ACTIONS.AUTHENTICATION_SUCCEEDED,
+        entity_type: 'user',
+        entity_id: response?.user?.id ?? null,
+        outcome: AUDIT_OUTCOMES.SUCCESS,
+        changes: { email: response?.user?.email ?? null },
+        request_id: req?.headers?.['x-request-id'] ?? null,
+      });
+
       return res.status(201).json(response);
     } catch (error) {
+      this._auditAsync({
+        actor_id: null,
+        event_type: AUDIT_EVENT_TYPES.SECURITY_AUTHENTICATION,
+        action: AUDIT_ACTIONS.AUTHENTICATION_FAILED,
+        entity_type: 'user',
+        outcome: AUDIT_OUTCOMES.FAILURE,
+        changes: { reason: error?.message ?? 'Registration failed' },
+        request_id: req?.headers?.['x-request-id'] ?? null,
+      });
       return next(error);
     }
   }
@@ -67,7 +108,7 @@ export class AuthController {
         throw new Error('loginUseCase is not configured');
       }
 
-      const payload = req.validatedBody || req.body;
+      const payload = req?.validatedBody || req?.body;
       const requestDto = new LoginRequestDTO(payload);
 
       const { response, session } = await this.loginUseCase.execute(requestDto);
@@ -79,8 +120,28 @@ export class AuthController {
         csrfToken,
       });
 
+      this._auditAsync({
+        actor_id: response?.user?.id ?? null,
+        event_type: AUDIT_EVENT_TYPES.SECURITY_AUTHENTICATION,
+        action: AUDIT_ACTIONS.AUTHENTICATION_SUCCEEDED,
+        entity_type: 'user',
+        entity_id: response?.user?.id ?? null,
+        outcome: AUDIT_OUTCOMES.SUCCESS,
+        changes: { email: response?.user?.email ?? null },
+        request_id: req?.headers?.['x-request-id'] ?? null,
+      });
+
       return res.status(200).json(response);
     } catch (error) {
+      this._auditAsync({
+        actor_id: null,
+        event_type: AUDIT_EVENT_TYPES.SECURITY_AUTHENTICATION,
+        action: AUDIT_ACTIONS.AUTHENTICATION_FAILED,
+        entity_type: 'user',
+        outcome: AUDIT_OUTCOMES.FAILURE,
+        changes: { reason: error?.message ?? 'Login failed' },
+        request_id: req?.headers?.['x-request-id'] ?? null,
+      });
       return next(error);
     }
   }
@@ -161,6 +222,7 @@ export class AuthController {
     try {
       const accessToken = req.cookies?.access_token;
       const refreshToken = req.cookies?.refresh_token;
+      const userId = req.user?.id ?? null;
 
       if (this.logoutUseCase) {
         try {
@@ -169,6 +231,17 @@ export class AuthController {
           // Fire-and-forget per ADR-012 decision A3: cookie clearing MUST succeed
         }
       }
+
+      this._auditAsync({
+        actor_id: userId,
+        event_type: AUDIT_EVENT_TYPES.SECURITY_AUTHENTICATION,
+        action: AUDIT_ACTIONS.AUTHENTICATION_SUCCEEDED,
+        entity_type: 'session',
+        entity_id: null,
+        outcome: AUDIT_OUTCOMES.SUCCESS,
+        changes: { action: 'logout' },
+        request_id: req?.headers?.['x-request-id'] ?? null,
+      });
 
       clearSessionCookies(res);
       return res.status(204).send();
