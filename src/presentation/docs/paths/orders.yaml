@@ -119,6 +119,7 @@ listOrCreate:
 
       Shipping is free from a 50.00 subtotal, otherwise a flat 4.99. No taxes yet.
       Requires the session cookie plus the `X-CSRF-Token` header.
+      Administrators cannot create orders.
     tags:
       - orders
     parameters:
@@ -209,12 +210,20 @@ listOrCreate:
       '401':
         $ref: '../components/responses/errors.yaml#/Unauthorized'
       '403':
-        description: Forbidden — the `X-CSRF-Token` header is missing or does not match the `csrf_token` cookie.
+        description: Forbidden — administrators cannot create orders, or the `X-CSRF-Token` header is missing or does not match the `csrf_token` cookie.
         content:
           application/json:
             schema:
               $ref: '../components/schemas/Error.yaml'
             examples:
+              adminForbidden:
+                summary: Administrator restricted from creating orders
+                value:
+                  error:
+                    code: 'FORBIDDEN'
+                    message: 'Administrators cannot create orders'
+                  meta:
+                    timestamp: '2026-10-14T12:00:00.000Z'
               invalidCsrf:
                 summary: Invalid CSRF token
                 value:

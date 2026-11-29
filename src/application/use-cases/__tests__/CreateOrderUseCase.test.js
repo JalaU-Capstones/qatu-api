@@ -317,5 +317,19 @@ describe('CreateOrderUseCase', () => {
       expect(Object.keys(deps)).not.toContain('messageBroker');
       expect(deps.outboxRepository.enqueue).toHaveBeenCalledTimes(1);
     });
+
+    it('rejects administrator users with 403 FORBIDDEN before entering transaction', async () => {
+      const profileRepository = {
+        getRoleNames: vi.fn().mockResolvedValue(['admin']),
+      };
+      const adminUseCase = new CreateOrderUseCase({ ...deps, profileRepository });
+
+      await expect(adminUseCase.execute(request)).rejects.toMatchObject({
+        message: 'Administrators cannot create orders',
+        code: 'FORBIDDEN',
+        statusCode: 403,
+      });
+      expect(deps.transactionManager.run).not.toHaveBeenCalled();
+    });
   });
 });

@@ -79,4 +79,22 @@ describe('UpdateCartItemUseCase', () => {
       statusCode: 422,
     });
   });
+
+  it('rejects administrator users with 403 FORBIDDEN', async () => {
+    const profileRepository = {
+      getRoleNames: vi.fn().mockResolvedValue(['admin']),
+    };
+    const adminUseCase = new UpdateCartItemUseCase({
+      cartRepository,
+      productRepository,
+      profileRepository,
+    });
+
+    await expect(adminUseCase.execute({ userId, cartItemId, quantity: 2 })).rejects.toMatchObject({
+      message: 'Administrators cannot perform cart operations',
+      code: 'FORBIDDEN',
+      statusCode: 403,
+    });
+    expect(cartRepository.findById).not.toHaveBeenCalled();
+  });
 });

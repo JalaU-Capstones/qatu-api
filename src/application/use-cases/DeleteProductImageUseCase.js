@@ -1,3 +1,5 @@
+import { assertNotAdmin } from '../utils/assertNotAdmin.js';
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const validationError = (message) => {
@@ -36,11 +38,12 @@ const unauthorizedError = (message = 'Session token not available for storage up
 };
 
 export class DeleteProductImageUseCase {
-  constructor({ productRepository, storageService } = {}) {
+  constructor({ productRepository, storageService, profileRepository } = {}) {
     if (!productRepository) throw new Error('productRepository is required');
     if (!storageService) throw new Error('storageService is required');
     this.productRepository = productRepository;
     this.storageService = storageService;
+    this.profileRepository = profileRepository;
   }
 
   async execute({ productId, imageId, sellerId, accessToken } = {}) {
@@ -59,6 +62,9 @@ export class DeleteProductImageUseCase {
     if (!sellerId || typeof sellerId !== 'string') {
       throw validationError('sellerId is required');
     }
+
+    await assertNotAdmin(this.profileRepository, sellerId, 'Administrators cannot manage products');
+
     if (!accessToken || typeof accessToken !== 'string') {
       throw unauthorizedError('Session token not available for storage upload');
     }

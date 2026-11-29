@@ -1,15 +1,18 @@
 // eslint-disable-next-line no-unused-vars
 import { CartItem } from '../../domain/entities/CartItem.js';
 import { CartItemDTO, GetCartRequestDTO } from '../dtos/GetCartDTO.js';
+import { assertNotAdmin } from '../utils/assertNotAdmin.js';
 
 export class GetCartUseCase {
   /**
    * @param {Object} deps
    * @param {import('../../domain/repositories/ICartRepository.js').ICartRepository} deps.cartRepository
+   * @param {import('../../domain/repositories/IProfileRepository.js').IProfileRepository} [deps.profileRepository]
    */
-  constructor({ cartRepository } = {}) {
+  constructor({ cartRepository, profileRepository } = {}) {
     if (!cartRepository) throw new Error('cartRepository is required');
     this.cartRepository = cartRepository;
+    this.profileRepository = profileRepository;
   }
 
   /**
@@ -24,6 +27,12 @@ export class GetCartUseCase {
   async execute({ userId, includeProduct = false } = {}) {
     const requestDto =
       userId instanceof GetCartRequestDTO ? userId : new GetCartRequestDTO({ userId });
+
+    await assertNotAdmin(
+      this.profileRepository,
+      requestDto.userId,
+      'Administrators cannot perform cart operations'
+    );
 
     const rows = await this.cartRepository.findByUserId(requestDto.userId, { includeProduct });
 

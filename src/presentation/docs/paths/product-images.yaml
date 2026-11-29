@@ -5,7 +5,7 @@ upload:
     description: |
       Uploads an image for a product using `multipart/form-data`.
       The image is stored in Supabase Storage and a `ProductImage` record is created.
-      Only the owning seller may upload images. Maximum 5 images per product.
+      Only the owning seller may upload images. Maximum 5 images per product. Administrators cannot manage products.
     tags:
       - product-images
     parameters:
@@ -72,7 +72,7 @@ upload:
       '401':
         $ref: '../components/responses/errors.yaml#/Unauthorized'
       '403':
-        description: The authenticated seller does not own this product.
+        description: Forbidden — caller is not the owning seller, or is an administrator.
         content:
           application/json:
             schema:
@@ -84,6 +84,14 @@ upload:
                   error:
                     code: 'FORBIDDEN'
                     message: 'You do not own this product'
+                  meta:
+                    timestamp: '2026-10-14T12:00:00.000Z'
+              adminForbidden:
+                summary: Administrator restricted from managing products
+                value:
+                  error:
+                    code: 'FORBIDDEN'
+                    message: 'Administrators are not allowed to perform seller operations'
                   meta:
                     timestamp: '2026-10-14T12:00:00.000Z'
       '404':
@@ -163,7 +171,7 @@ deleteImage:
     summary: Delete a product image
     description: |
       Removes a product image by ID. Only the owning seller may delete images.
-      Also removes the file from Supabase Storage.
+      Also removes the file from Supabase Storage. Administrators cannot manage products.
     tags:
       - product-images
     parameters:

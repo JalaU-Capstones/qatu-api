@@ -436,4 +436,30 @@ describe('UploadProductImageUseCase', () => {
     });
     expect(result.data.id).toBe('img-1');
   });
+
+  it('rejects administrator users with 403 FORBIDDEN', async () => {
+    const profileRepository = {
+      getRoleNames: vi.fn().mockResolvedValue(['admin']),
+    };
+    const adminUseCase = new UploadProductImageUseCase({
+      productRepository: mockProductRepository,
+      storageService: mockStorageService,
+      profileRepository,
+    });
+
+    await expect(
+      adminUseCase.execute({
+        productId,
+        sellerId,
+        file: sampleFile,
+        accessToken: 'seller-jwt-token',
+      })
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      statusCode: 403,
+      message: 'Administrators cannot manage products',
+    });
+    expect(mockProductRepository.findById).not.toHaveBeenCalled();
+    expect(mockStorageService.uploadProductImage).not.toHaveBeenCalled();
+  });
 });

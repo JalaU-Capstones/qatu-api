@@ -22,10 +22,12 @@ describe('Cart Routes Integration', () => {
   let mockGetCartUseCase;
 
   const userId = '00000000-0000-4000-8000-000000000002';
+  const adminId = '00000000-0000-4000-8000-000000000099';
   const productId = '10000000-0000-4000-8000-000000000001';
   const cartItemId = 'c4b3a2d1-0000-0000-0000-000000000001';
 
   const validToken = 'fake-valid-supabase-token';
+  const adminToken = 'fake-admin-supabase-token';
   const invalidToken = 'fake-invalid-supabase-token';
 
   const cleanDb = async () => {
@@ -59,6 +61,19 @@ describe('Cart Routes Integration', () => {
           error: null,
         };
       }
+      if (token === adminToken) {
+        return {
+          data: {
+            user: {
+              id: adminId,
+              email: 'admin@example.com',
+              role: 'authenticated',
+              user_metadata: { role: 'admin' },
+            },
+          },
+          error: null,
+        };
+      }
       return {
         data: { user: null },
         error: { message: 'invalid' },
@@ -81,7 +96,12 @@ describe('Cart Routes Integration', () => {
       execute: vi.fn(),
     };
 
+    const mockProfileRepository = {
+      getRoleNames: vi.fn(async (id) => (id === adminId ? ['admin'] : ['buyer'])),
+    };
+
     const customRouter = createCartRouter({
+      profileRepository: mockProfileRepository,
       addToCartUseCase: mockAddToCartUseCase,
       updateCartItemUseCase: mockUpdateCartItemUseCase,
       removeCartItemUseCase: mockRemoveCartItemUseCase,
@@ -412,6 +432,63 @@ describe('Cart Routes Integration', () => {
 
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe('UNAUTHORIZED');
+    expect(mockGetCartUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  it('Scenario 19: POST /v1/cart/items with admin token -> 403 FORBIDDEN', async () => {
+    const response = await request(app)
+      .post('/v1/cart/items')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ product_id: productId, quantity: 1 });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+    expect(response.body.error.message).toBe('Administrators cannot perform cart operations');
+    expect(mockAddToCartUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  it('Scenario 20: PATCH /v1/cart/items/:id with admin token -> 403 FORBIDDEN', async () => {
+    const response = await request(app)
+      .patch(`/v1/cart/items/${cartItemId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ quantity: 2 });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+    expect(response.body.error.message).toBe('Administrators cannot perform cart operations');
+    expect(mockUpdateCartItemUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  it('Scenario 21: DELETE /v1/cart/items/:id with admin token -> 403 FORBIDDEN', async () => {
+    const response = await request(app)
+      .delete(`/v1/cart/items/${cartItemId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+    expect(response.body.error.message).toBe('Administrators cannot perform cart operations');
+    expect(mockRemoveCartItemUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  it('Scenario 22: DELETE /v1/cart with admin token -> 403 FORBIDDEN', async () => {
+    const response = await request(app)
+      .delete('/v1/cart')
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+    expect(response.body.error.message).toBe('Administrators cannot perform cart operations');
+    expect(mockClearCartUseCase.execute).not.toHaveBeenCalled();
+  });
+
+  it('Scenario 23: GET /v1/cart with admin token -> 403 FORBIDDEN', async () => {
+    const response = await request(app)
+      .get('/v1/cart')
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+    expect(response.body.error.message).toBe('Administrators cannot perform cart operations');
     expect(mockGetCartUseCase.execute).not.toHaveBeenCalled();
   });
 });

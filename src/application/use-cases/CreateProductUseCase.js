@@ -1,6 +1,7 @@
 import { slugify } from '../../domain/utils/slugify.js';
 import { CreateProductRequestDTO } from '../dtos/CreateProductDTO.js';
 import { ProductDetailDTO } from '../dtos/ProductDetailDTO.js';
+import { assertNotAdmin } from '../utils/assertNotAdmin.js';
 
 const createValidationError = (message) => {
   const err = new Error(message);
@@ -25,14 +26,15 @@ const createInvalidCategoryError = () => {
 
 export class CreateProductUseCase {
   /**
-   * @param {{ productRepository: import('../../domain/repositories/IProductRepository.js').IProductRepository }} deps
+   * @param {{ productRepository: import('../../domain/repositories/IProductRepository.js').IProductRepository, profileRepository?: import('../../domain/repositories/IProfileRepository.js').IProfileRepository }} deps
    */
-  constructor({ productRepository } = {}) {
+  constructor({ productRepository, profileRepository } = {}) {
     if (!productRepository) {
       throw new Error('productRepository is required');
     }
 
     this.productRepository = productRepository;
+    this.profileRepository = profileRepository;
   }
 
   async execute(dto) {
@@ -42,6 +44,12 @@ export class CreateProductUseCase {
     if (!requestDto.sellerId) {
       throw createValidationError('sellerId is required');
     }
+
+    await assertNotAdmin(
+      this.profileRepository,
+      requestDto.sellerId,
+      'Administrators cannot manage products'
+    );
 
     const clientProvidedSlug =
       typeof requestDto.slug === 'string' && requestDto.slug.trim() !== ''

@@ -451,4 +451,28 @@ describe('CreateProductUseCase', () => {
       message: 'Category does not exist',
     });
   });
+
+  it('rejects administrator users with 403 FORBIDDEN', async () => {
+    const productRepository = {
+      create: vi.fn(),
+    };
+    const profileRepository = {
+      getRoleNames: vi.fn().mockResolvedValue(['admin']),
+    };
+    const useCase = new CreateProductUseCase({ productRepository, profileRepository });
+
+    await expect(
+      useCase.execute({
+        sellerId: 'f1a3f2c8-bd68-4d7f-a506-5d45817d2d4b',
+        categoryId: '3bb8de4a-7845-4cb8-b3ca-4c11a3908dfe',
+        name: 'Wireless Noise-Canceling Headphones',
+        price: 399.99,
+      })
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      statusCode: 403,
+      message: 'Administrators cannot manage products',
+    });
+    expect(productRepository.create).not.toHaveBeenCalled();
+  });
 });

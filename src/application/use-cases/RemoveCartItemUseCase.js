@@ -1,6 +1,9 @@
+import { assertNotAdmin } from '../utils/assertNotAdmin.js';
+
 export class RemoveCartItemUseCase {
-  constructor({ cartRepository }) {
+  constructor({ cartRepository, profileRepository } = {}) {
     this.cartRepository = cartRepository;
+    this.profileRepository = profileRepository;
   }
 
   /**
@@ -11,6 +14,12 @@ export class RemoveCartItemUseCase {
    * @param {string} params.cartItemId - The ID of the cart item to remove.
    */
   async execute({ userId, cartItemId }) {
+    await assertNotAdmin(
+      this.profileRepository,
+      userId,
+      'Administrators cannot perform cart operations'
+    );
+
     const cartItem = await this.cartRepository.findById(cartItemId);
 
     if (!cartItem || cartItem.userId !== userId) {

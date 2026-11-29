@@ -392,4 +392,28 @@ describe('AddToCartUseCase', () => {
     });
     expect(result.toJSON().product_id).toBe(productId);
   });
+
+  it('Scenario 9: Rejects administrator users with 403 FORBIDDEN', async () => {
+    const cartRepository = {
+      findByUserAndProduct: vi.fn(),
+      incrementQuantity: vi.fn(),
+    };
+    const productRepository = {
+      findById: vi.fn(),
+    };
+    const profileRepository = {
+      getRoleNames: vi.fn().mockResolvedValue(['admin']),
+    };
+
+    const useCase = new AddToCartUseCase({ cartRepository, productRepository, profileRepository });
+    const requestDto = new AddToCartRequestDTO({ userId, productId, quantity: 1 });
+
+    await expect(useCase.execute(requestDto)).rejects.toMatchObject({
+      message: 'Administrators cannot perform cart operations',
+      code: 'FORBIDDEN',
+      statusCode: 403,
+    });
+    expect(productRepository.findById).not.toHaveBeenCalled();
+    expect(cartRepository.findByUserAndProduct).not.toHaveBeenCalled();
+  });
 });

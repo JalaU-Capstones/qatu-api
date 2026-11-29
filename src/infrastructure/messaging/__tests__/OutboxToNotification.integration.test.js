@@ -162,7 +162,7 @@ describe('Outbox → RabbitMQ → Notification (integration)', () => {
       profile_id: BUYER,
       type: 'order_placed',
       title: 'Pedido realizado',
-      action_url: '/orders',
+      action_url: '/orders/ORD-00100042',
       event_id: id,
     });
     expect(notification.payload).toMatchObject({ order_id: orderId, order_number: 'ORD-00100042' });

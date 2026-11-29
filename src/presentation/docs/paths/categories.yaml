@@ -57,7 +57,6 @@ adminCreate:
     summary: Create a category (admin)
     description: Creates a new product category. Admin only.
     tags:
-      - categories
       - admin
     parameters:
       - $ref: '../components/parameters/csrf-token.yaml#/csrfToken'
@@ -146,7 +145,6 @@ adminUpdate:
     summary: Update a category (admin)
     description: Updates an existing category by ID. Admin only.
     tags:
-      - categories
       - admin
     parameters:
       - $ref: '../components/parameters/path-ids.yaml#/categoryId'
@@ -230,7 +228,6 @@ adminDelete:
       Deletes a category by ID. Admin only.
       Cannot delete a category that has associated products.
     tags:
-      - categories
       - admin
     parameters:
       - $ref: '../components/parameters/path-ids.yaml#/categoryId'

@@ -1,7 +1,10 @@
+import { assertNotAdmin } from '../utils/assertNotAdmin.js';
+
 export class UpdateCartItemUseCase {
-  constructor({ cartRepository, productRepository }) {
+  constructor({ cartRepository, productRepository, profileRepository } = {}) {
     this.cartRepository = cartRepository;
     this.productRepository = productRepository;
+    this.profileRepository = profileRepository;
   }
 
   /**
@@ -13,6 +16,12 @@ export class UpdateCartItemUseCase {
    * @param {number} params.quantity - The new quantity to set.
    */
   async execute({ userId, cartItemId, quantity }) {
+    await assertNotAdmin(
+      this.profileRepository,
+      userId,
+      'Administrators cannot perform cart operations'
+    );
+
     const cartItem = await this.cartRepository.findById(cartItemId);
 
     if (!cartItem || cartItem.userId !== userId) {

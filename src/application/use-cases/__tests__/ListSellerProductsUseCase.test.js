@@ -128,4 +128,27 @@ describe('ListSellerProductsUseCase', () => {
       statusCode: 400,
     });
   });
+
+  it('rejects administrator users with 403 FORBIDDEN', async () => {
+    const mockRepo = {
+      listBySeller: vi.fn(),
+    };
+    const profileRepository = {
+      getRoleNames: vi.fn().mockResolvedValue(['admin']),
+    };
+
+    const useCase = new ListSellerProductsUseCase({
+      productRepository: mockRepo,
+      profileRepository,
+    });
+
+    await expect(
+      useCase.execute('00000000-0000-4000-8000-000000000002', { page: 1, limit: 20 })
+    ).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+      statusCode: 403,
+      message: 'Administrators cannot manage products',
+    });
+    expect(mockRepo.listBySeller).not.toHaveBeenCalled();
+  });
 });

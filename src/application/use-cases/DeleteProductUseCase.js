@@ -1,3 +1,5 @@
+import { assertNotAdmin } from '../utils/assertNotAdmin.js';
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const validationError = (message) => {
@@ -22,9 +24,10 @@ const forbiddenError = () => {
 };
 
 export class DeleteProductUseCase {
-  constructor({ productRepository } = {}) {
+  constructor({ productRepository, profileRepository } = {}) {
     if (!productRepository) throw new Error('productRepository is required');
     this.productRepository = productRepository;
+    this.profileRepository = profileRepository;
   }
 
   async execute({ productId, sellerId } = {}) {
@@ -37,6 +40,8 @@ export class DeleteProductUseCase {
     if (!sellerId || typeof sellerId !== 'string') {
       throw validationError('sellerId is required');
     }
+
+    await assertNotAdmin(this.profileRepository, sellerId, 'Administrators cannot manage products');
 
     const product = await this.productRepository.findById(productId);
     if (!product) throw notFoundError();

@@ -184,4 +184,21 @@ describe('GetCartUseCase', () => {
     });
     expect(mockCartRepository.findByUserId).not.toHaveBeenCalled();
   });
+
+  it('rejects administrator users with 403 FORBIDDEN', async () => {
+    const profileRepository = {
+      getRoleNames: vi.fn().mockResolvedValue(['admin']),
+    };
+    const useCase = new GetCartUseCase({
+      cartRepository: mockCartRepository,
+      profileRepository,
+    });
+
+    await expect(useCase.execute({ userId })).rejects.toMatchObject({
+      message: 'Administrators cannot perform cart operations',
+      code: 'FORBIDDEN',
+      statusCode: 403,
+    });
+    expect(mockCartRepository.findByUserId).not.toHaveBeenCalled();
+  });
 });
