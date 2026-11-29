@@ -3,6 +3,8 @@ dist/
 coverage/
 .env
 *.log
+logs/
+*.jsonl
 .DS_Store
 .idea/
 .vscode/*

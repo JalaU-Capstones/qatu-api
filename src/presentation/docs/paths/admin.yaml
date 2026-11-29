@@ -505,3 +505,151 @@ productsReport:
         $ref: '../components/responses/errors.yaml#/Forbidden'
       '500':
         $ref: '../components/responses/errors.yaml#/InternalServerError'
+
+auditLogs:
+  get:
+    tags:
+      - admin
+    operationId: listAuditLogs
+    summary: List audit records
+    description: >
+      Returns sanitized audit records in descending created_at and id order.
+      Requires an authenticated principal with the server-verified admin role.
+      The from bound is inclusive and the to bound is exclusive. If both are
+      provided, from must be earlier than to. The file-log sink is not queried.
+    security:
+      - cookieAuth: []
+      - bearerAuth: []
+    parameters:
+      - name: actor_id
+        in: query
+        description: Filter by the profile UUID that initiated the event. Null-actor events are not matched.
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: event_type
+        in: query
+        description: Filter by an allowlisted event category.
+        required: false
+        schema:
+          type: string
+          enum:
+            - security.authentication
+            - security.authorization
+            - security.account
+            - business.state
+            - admin.mutation
+            - admin.export
+      - name: action
+        in: query
+        description: Exact, case-sensitive filter for an allowlisted action code.
+        required: false
+        schema:
+          type: string
+          enum:
+            - authentication.succeeded
+            - authentication.failed
+            - role.assigned
+            - role.revoked
+            - authorization.denied
+            - account.status.changed
+            - account.security.changed
+            - order.status.changed
+            - payment.status.changed
+            - admin.resource.changed
+            - admin.data.exported
+      - name: entity_type
+        in: query
+        description: Exact filter for the affected resource type.
+        required: false
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: entity_id
+        in: query
+        description: Filter by the affected resource UUID.
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        description: Inclusive lower bound for created_at. Must be an RFC 3339 date-time with Z or an explicit UTC offset.
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        description: Exclusive upper bound for created_at. Must be an RFC 3339 date-time with Z or an explicit UTC offset.
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: page
+        in: query
+        description: One-based page number. Pages beyond the final page return an empty data array.
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: per_page
+        in: query
+        description: Number of records per page.
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+    responses:
+      '200':
+        description: Audit records matching the filters.
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - data
+                - meta
+              properties:
+                data:
+                  type: array
+                  items:
+                    $ref: '../components/schemas/AuditLog.yaml#/AuditLogEntry'
+                meta:
+                  $ref: '../components/schemas/AuditLog.yaml#/AuditLogPaginationMeta'
+            examples:
+              auditLogList:
+                summary: Sample audit log list
+                value:
+                  data:
+                    - id: 1842
+                      actor_id: 7f4f04ef-4e31-4c63-8ac0-0cd28d7902b6
+                      event_type: business.state
+                      action: order.status.changed
+                      entity_type: order
+                      entity_id: 9449d950-d514-44da-a50f-132da5160001
+                      outcome: success
+                      changes:
+                        status:
+                          from: pending
+                          to: confirmed
+                      created_at: '2026-11-29T18:35:12.000Z'
+                  meta:
+                    page: 1
+                    per_page: 20
+                    total: 1
+                    total_pages: 1
+                    timestamp: '2026-11-29T18:35:12.050Z'
+      '400':
+        $ref: '../components/responses/errors.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses/errors.yaml#/Unauthorized'
+      '403':
+        $ref: '../components/responses/errors.yaml#/Forbidden'
+      '500':
+        $ref: '../components/responses/errors.yaml#/InternalServerError'

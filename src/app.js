@@ -11,6 +11,7 @@ import {
   createAuthLimiter,
   createPublicLimiter,
 } from './presentation/middleware/rateLimiter.js';
+import { adminAuditLogRouter } from './presentation/routes/adminAuditLogRoutes.js';
 import { adminCategoryRouter } from './presentation/routes/adminCategoryRoutes.js';
 import { adminReportRouter } from './presentation/routes/adminReportRoutes.js';
 import { adminSellerApplicationRouter } from './presentation/routes/adminSellerApplicationRoutes.js';
@@ -32,6 +33,7 @@ export function createApp({
   sellerApplicationRoutes = sellerApplicationRouter,
   adminReportRoutes = adminReportRouter,
   adminSellerApplicationRoutes = adminSellerApplicationRouter,
+  adminAuditLogRoutes = adminAuditLogRouter,
   categoryRoutes = categoryRouter,
   cartRoutes = cartRouter,
   orderRoutes = orderRouter,
@@ -107,6 +109,7 @@ export function createApp({
   app.use('/v1/admin/reports', authenticatedLimiter, adminReportRoutes);
   app.use('/v1/admin/seller-applications', authenticatedLimiter, adminSellerApplicationRoutes);
   app.use('/v1/admin/categories', authenticatedLimiter, adminCategoryRoutes);
+  app.use('/v1/admin/audit-logs', authenticatedLimiter, adminAuditLogRoutes);
   app.use('/v1/conversations', authenticatedLimiter, conversationRoutes);
   app.use('/v1/notifications', authenticatedLimiter, notificationRoutes);
 

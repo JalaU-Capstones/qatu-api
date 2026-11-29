@@ -1,0 +1,100 @@
+AuditLogEntry:
+  type: object
+  description: Sanitized audit entry. Sensitive sink-only fields are never returned.
+  required:
+    - id
+    - action
+    - entity_type
+    - created_at
+  properties:
+    id:
+      type: integer
+    actor_id:
+      type:
+        - string
+        - 'null'
+      format: uuid
+    event_type:
+      type:
+        - string
+        - 'null'
+      enum:
+        - security.authentication
+        - security.authorization
+        - security.account
+        - business.state
+        - admin.mutation
+        - admin.export
+        - null
+    action:
+      type: string
+    entity_type:
+      type: string
+    entity_id:
+      type:
+        - string
+        - 'null'
+      format: uuid
+    outcome:
+      type:
+        - string
+        - 'null'
+      enum:
+        - success
+        - failure
+        - denied
+        - null
+    changes:
+      type: object
+      description: Allowlisted, sanitized field changes only; never raw request data or secrets.
+      additionalProperties: true
+    created_at:
+      type: string
+      format: date-time
+      description: UTC timestamp serialized with a Z suffix.
+
+AuditLogPaginationMeta:
+  type: object
+  description: Pagination metadata including server timestamp.
+  required:
+    - page
+    - per_page
+    - total
+    - total_pages
+    - timestamp
+  properties:
+    page:
+      type: integer
+      minimum: 1
+      examples: [1]
+    per_page:
+      type: integer
+      minimum: 1
+      maximum: 100
+      examples: [20]
+    total:
+      type: integer
+      minimum: 0
+      examples: [1]
+    total_pages:
+      type: integer
+      minimum: 0
+      examples: [1]
+    timestamp:
+      type: string
+      format: date-time
+      examples: ['2026-11-29T18:35:12.050Z']
+  additionalProperties: false
+
+AuditLogListResponse:
+  type: object
+  required:
+    - data
+    - meta
+  properties:
+    data:
+      type: array
+      items:
+        $ref: '#/AuditLogEntry'
+    meta:
+      $ref: '#/AuditLogPaginationMeta'

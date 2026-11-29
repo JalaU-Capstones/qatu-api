@@ -56,6 +56,7 @@ function createEnvConfig(source = process.env) {
     SUPABASE_STORAGE_URL: supabaseStoragePublicUrl,
     SUPABASE_STORAGE_BUCKET: supabaseStorageBucket,
     PUBLIC_APP_URL: publicAppUrl,
+    AUDIT_LOG_PATH: source.AUDIT_LOG_PATH || 'logs/audit.jsonl',
     RABBITMQ_URL: source.RABBITMQ_URL || 'amqp://qatu:qatu_dev_password@localhost:5672',
     // Off unless enabled, so tests and CI never need a broker.
     // Messaging (ADR-014). Off unless explicitly enabled so tests/CI never need a broker.

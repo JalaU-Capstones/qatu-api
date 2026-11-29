@@ -60,6 +60,8 @@ tags:
     description: In-app notifications.
   - name: admin
     description: Administrative endpoints (seller approval, reports, categories).
+  - name: audit-logs
+    description: Administrator-only audit record queries.
 
 paths:
   # ── Auth ────────────────────────────────────────────────────────────────────
@@ -237,6 +239,10 @@ paths:
 
   /admin/reports/products:
     $ref: './paths/admin.yaml#/productsReport'
+
+  # ── Admin Audit Logs ──────────────────────────────────────────────────────────
+  /admin/audit-logs:
+    $ref: './paths/admin.yaml#/auditLogs'
 
 components:
   securitySchemes:
