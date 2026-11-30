@@ -9,6 +9,8 @@ create:
       - ratings
     parameters:
       - $ref: '../components/parameters/csrf-token.yaml#/csrfToken'
+      - $ref: '../components/parameters/locale-timezone.yaml#/xLocale'
+      - $ref: '../components/parameters/locale-timezone.yaml#/xTimezone'
     requestBody:
       required: true
       content:
@@ -16,10 +18,13 @@ create:
           schema:
             type: object
             required:
-              - product_id
               - order_id
               - rating
             properties:
+              seller_id:
+                type: string
+                format: uuid
+                description: Identifier of the seller. Set this or product_id, not both.
               product_id:
                 type: string
                 format: uuid
@@ -81,6 +86,8 @@ create:
         $ref: '../components/responses/errors.yaml#/Forbidden'
       '409':
         $ref: '../components/responses/errors.yaml#/Conflict'
+      '404':
+        $ref: '../components/responses/errors.yaml#/NotFound'
       '422':
         description: Rating cannot be created due to business rules.
         content:
@@ -123,6 +130,8 @@ listByProduct:
       - $ref: '../components/parameters/path-ids.yaml#/productId'
       - $ref: '../components/parameters/pagination.yaml#/page'
       - $ref: '../components/parameters/pagination.yaml#/limit'
+      - $ref: '../components/parameters/locale-timezone.yaml#/xLocale'
+      - $ref: '../components/parameters/locale-timezone.yaml#/xTimezone'
     responses:
       '200':
         description: Paginated ratings list.
@@ -140,6 +149,8 @@ listByProduct:
                   $ref: '../components/schemas/shared.yaml#/PaginationMeta'
       '404':
         $ref: '../components/responses/errors.yaml#/NotFound'
+      '400':
+        $ref: '../components/responses/errors.yaml#/BadRequest'
       '500':
         $ref: '../components/responses/errors.yaml#/InternalServerError'
 
@@ -155,6 +166,8 @@ listBySeller:
       - $ref: '../components/parameters/path-ids.yaml#/sellerId'
       - $ref: '../components/parameters/pagination.yaml#/page'
       - $ref: '../components/parameters/pagination.yaml#/limit'
+      - $ref: '../components/parameters/locale-timezone.yaml#/xLocale'
+      - $ref: '../components/parameters/locale-timezone.yaml#/xTimezone'
     responses:
       '200':
         description: Paginated seller ratings list.
@@ -172,5 +185,7 @@ listBySeller:
                   $ref: '../components/schemas/shared.yaml#/PaginationMeta'
       '404':
         $ref: '../components/responses/errors.yaml#/NotFound'
+      '400':
+        $ref: '../components/responses/errors.yaml#/BadRequest'
       '500':
         $ref: '../components/responses/errors.yaml#/InternalServerError'

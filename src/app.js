@@ -30,6 +30,7 @@ import { productRouter } from './presentation/routes/productRoutes.js';
 import { profileRouter } from './presentation/routes/profileRoutes.js';
 import { sellerApplicationRouter } from './presentation/routes/sellerApplicationRoutes.js';
 import { sellerProductsRouter } from './presentation/routes/sellerProductsRoutes.js';
+import { ratingRouter } from './presentation/routes/ratingRoutes.js';
 
 export function createApp({
   authRoutes = authRouter,
@@ -46,6 +47,7 @@ export function createApp({
   adminCategoryRoutes = adminCategoryRouter,
   conversationRoutes = conversationRouter,
   notificationRoutes = notificationRouter,
+  ratingRoutes = ratingRouter,
   recordAuditEventUseCase,
 } = {}) {
   const app = express();
@@ -129,6 +131,7 @@ export function createApp({
   app.use('/v1/admin/audit-logs', authenticatedLimiter, adminAuditLogRoutes);
   app.use('/v1/conversations', authenticatedLimiter, conversationRoutes);
   app.use('/v1/notifications', authenticatedLimiter, notificationRoutes);
+  app.use('/v1', ratingRoutes);
 
   // Global Error Handler
   app.use(errorHandler);

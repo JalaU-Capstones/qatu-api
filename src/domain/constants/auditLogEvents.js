@@ -23,6 +23,7 @@ export const AUDIT_ACTIONS = Object.freeze({
   ORDER_CREATED: 'order.created',
   ORDER_STATUS_CHANGED: 'order.status.changed',
   PAYMENT_STATUS_CHANGED: 'payment.status.changed',
+  RATING_CREATED: 'rating.created',
   ADMIN_RESOURCE_CHANGED: 'admin.resource.changed',
   ADMIN_DATA_EXPORTED: 'admin.data.exported',
 });
@@ -56,6 +57,7 @@ export const AUDIT_EVENT_CATALOG = Object.freeze({
     AUDIT_ACTIONS.ORDER_CREATED,
     AUDIT_ACTIONS.ORDER_STATUS_CHANGED,
     AUDIT_ACTIONS.PAYMENT_STATUS_CHANGED,
+    AUDIT_ACTIONS.RATING_CREATED,
   ]),
   [AUDIT_EVENT_TYPES.ADMIN_MUTATION]: Object.freeze([AUDIT_ACTIONS.ADMIN_RESOURCE_CHANGED]),
   [AUDIT_EVENT_TYPES.ADMIN_EXPORT]: Object.freeze([AUDIT_ACTIONS.ADMIN_DATA_EXPORTED]),
