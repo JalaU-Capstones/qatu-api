@@ -14,6 +14,7 @@ export const createRatingSchema = Joi.object({
 export const ratingPaginationSchema = Joi.object({
   page: Joi.number().integer().min(1).default(1),
   limit: Joi.number().integer().min(1).max(100).default(20),
+  timezone: Joi.string().optional(),
 });
 
 export const ratingIdParamSchema = Joi.object({

@@ -419,6 +419,22 @@ describe('Cart Routes Integration', () => {
     });
   });
 
+  it('accepts timezone query fallback and returns the resolved timezone headers', async () => {
+    mockGetCartUseCase.execute.mockResolvedValueOnce([]);
+
+    const response = await request(app)
+      .get('/v1/cart?include=product&timezone=America%2FBogota')
+      .set('Authorization', `Bearer ${validToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers['x-resolved-timezone']).toBe('America/Bogota');
+    expect(response.headers['x-resolved-locale']).toBe('en');
+    expect(mockGetCartUseCase.execute).toHaveBeenCalledWith({
+      userId,
+      includeProduct: true,
+    });
+  });
+
   it('Scenario 17: GET /v1/cart?include=invalid with valid JWT -> 400 VALIDATION_ERROR', async () => {
     const response = await request(app)
       .get('/v1/cart?include=invalid')

@@ -10,8 +10,10 @@ import { env } from '../../infrastructure/config/env.js';
  *  - `Content-Type`    — for JSON bodies
  *  - `Authorization`   — Bearer fallback during the Sprint 4 migration window
  *  - `X-CSRF-Token`    — double-submit CSRF defense (see ADR-012)
- *  - `Accept`          — standard; some fetch implementations send it in the
- *                        preflight `Access-Control-Request-Headers`
+ *  - `Accept`, `Origin` — standard request headers
+ *  - `X-Locale`, `X-Timezone` — presentation context
+ *  - `X-Resolved-Locale`, `X-Resolved-Timezone` — accepted for clients that
+ *    send resolved context back to the API
  *
  * If a future header is added to the frontend, it MUST also be added here,
  * or the browser preflight will silently reject the request. This is a class
@@ -34,9 +36,18 @@ export function createCorsMiddleware({ allowedOrigins = env.ALLOWED_ORIGINS } = 
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'Accept'],
-    // Expose the CSRF cookie metadata if the frontend ever needs it
-    // (today it reads document.cookie directly — no exposedHeaders needed).
+    allowedHeaders: [
+      'Content-Type',
+      'Accept',
+      'Origin',
+      'Authorization',
+      'X-CSRF-Token',
+      'X-Locale',
+      'X-Timezone',
+      'X-Resolved-Locale',
+      'X-Resolved-Timezone',
+    ],
+    exposedHeaders: ['X-Resolved-Locale', 'X-Resolved-Timezone'],
   });
 }
 

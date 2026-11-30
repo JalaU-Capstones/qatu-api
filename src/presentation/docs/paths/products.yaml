@@ -24,6 +24,7 @@ list:
       - $ref: '../components/parameters/filtering.yaml#/filterSellerId'
       - $ref: '../components/parameters/filtering.yaml#/sortBy'
       - $ref: '../components/parameters/filtering.yaml#/sortOrder'
+      - $ref: '../components/parameters/locale-timezone.yaml#/timezoneQuery'
     responses:
       '200':
         description: Paginated list of published products.
