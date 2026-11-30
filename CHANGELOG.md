@@ -31,6 +31,8 @@ All notable changes to Qatu API will be documented in this file.
 
 ### Container Images
 
+The GitHub workflow published the GHCR images for `linux/amd64` and `linux/arm64`. The locally built GitLab images are `linux/amd64` only because the local Buildx builder did not support ARM emulation.
+
 - `ghcr.io/jalau-capstones/qatu-api:v3.0.0`
 - `ghcr.io/jalau-capstones/qatu-api:DEV-3.0.0`
 - `ghcr.io/jalau-capstones/qatu-api:latest`

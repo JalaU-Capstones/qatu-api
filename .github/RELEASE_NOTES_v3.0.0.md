@@ -38,6 +38,8 @@ Rating system, locale and timezone configuration, and structured logging.
 
 ## Container Images
 
+The GHCR workflow published `linux/amd64` and `linux/arm64` images. The manually built GitLab images are `linux/amd64` only; the local Buildx builder did not support ARM emulation.
+
 ```text
 ghcr.io/jalau-capstones/qatu-api:v3.0.0
 ghcr.io/jalau-capstones/qatu-api:DEV-3.0.0
