@@ -12,6 +12,7 @@ list:
     parameters:
       - $ref: '../components/parameters/pagination.yaml#/page'
       - $ref: '../components/parameters/pagination.yaml#/limit'
+      - $ref: '../components/parameters/locale-timezone.yaml#/timezoneQuery'
     responses:
       '200':
         description: List of categories.

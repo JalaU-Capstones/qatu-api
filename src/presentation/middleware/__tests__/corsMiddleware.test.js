@@ -95,6 +95,29 @@ describe('CORS preflight (OPTIONS)', () => {
     expect(normalized).toContain('content-type');
   });
 
+  it('allows locale and timezone headers on public ratings preflight and exposes resolved values', async () => {
+    const res = await request(app)
+      .options('/v1/products/xyz/ratings')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'GET')
+      .set('Access-Control-Request-Headers', 'x-locale,x-timezone');
+
+    expect(res.status).toBe(204);
+    const allowed = (res.headers['access-control-allow-headers'] || '')
+      .toLowerCase()
+      .split(',')
+      .map((header) => header.trim());
+    expect(allowed).toContain('x-locale');
+    expect(allowed).toContain('x-timezone');
+
+    const exposed = (res.headers['access-control-expose-headers'] || '')
+      .toLowerCase()
+      .split(',')
+      .map((header) => header.trim());
+    expect(exposed).toContain('x-resolved-locale');
+    expect(exposed).toContain('x-resolved-timezone');
+  });
+
   it('preflight for PATCH with Authorization + X-CSRF-Token passes both headers', async () => {
     const res = await request(app)
       .options('/v1/products/xyz')

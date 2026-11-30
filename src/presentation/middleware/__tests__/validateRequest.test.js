@@ -129,6 +129,17 @@ describe('validateRequest Middleware with source option', () => {
       expect(req.validatedBody).toBeUndefined();
     });
 
+    it('allows and preserves timezone fallback query parameters without schema-specific fields', () => {
+      const req = { query: { name: 'Bob', timezone: 'America/Bogota' } };
+      const res = {};
+      const next = vi.fn();
+
+      middleware(req, res, next);
+
+      expect(next).toHaveBeenCalledOnce();
+      expect(req.validatedQuery).toEqual({ name: 'Bob', timezone: 'America/Bogota' });
+    });
+
     it('should return 400 for invalid query params', () => {
       const req = { query: {} };
       const json = vi.fn();

@@ -1,5 +1,7 @@
 import {
   formatIsoWithTimeZone,
+  isValidIanaTimeZone,
+  isValidLocale,
   resolveLocale,
   resolveTimeZone,
 } from '../../domain/utils/dateTimeUtils.js';
@@ -67,11 +69,17 @@ function installTimeZoneJsonSerializer(req, res) {
  * - `X-Resolved-Timezone`: The effective IANA timezone used for this request
  */
 export function timeZoneMiddleware(req, res, next) {
-  const headerLocale = req.headers['x-locale'] || req.headers['accept-language'];
+  const requestedLocale = req.headers['x-locale'];
+  const headerLocale = isValidLocale(requestedLocale)
+    ? requestedLocale
+    : req.headers['accept-language'];
   const userLocale = req.user?.locale;
   req.locale = resolveLocale({ userLocale, headerLocale });
 
-  const headerTimeZone = req.headers['x-timezone'] || req.query?.timezone;
+  const requestedTimeZone = req.headers['x-timezone'];
+  const headerTimeZone = isValidIanaTimeZone(requestedTimeZone)
+    ? requestedTimeZone
+    : req.query?.timezone;
   const userTimeZone = req.user?.time_zone || req.user?.timezone;
   req.timeZone = resolveTimeZone({ userTimeZone, headerTimeZone });
 

@@ -14,6 +14,16 @@ describe('getCartQuerySchema', () => {
     expect(value).toEqual({});
   });
 
+  it('accepts timezone as an optional query fallback', () => {
+    const { error, value } = getCartQuerySchema.validate({
+      include: 'product',
+      timezone: 'America/Bogota',
+    });
+
+    expect(error).toBeUndefined();
+    expect(value).toEqual({ include: 'product', timezone: 'America/Bogota' });
+  });
+
   it('Scenario 3: Invalid include value -> returns validation error', () => {
     const { error } = getCartQuerySchema.validate({ include: 'category' });
     expect(error).toBeDefined();

@@ -109,6 +109,7 @@ listByProduct:
       - $ref: '../components/parameters/pagination.yaml#/limit'
       - $ref: '../components/parameters/locale-timezone.yaml#/xLocale'
       - $ref: '../components/parameters/locale-timezone.yaml#/xTimezone'
+      - $ref: '../components/parameters/locale-timezone.yaml#/timezoneQuery'
     responses:
       '200':
         description: Paginated ratings list.
@@ -145,6 +146,7 @@ listBySeller:
       - $ref: '../components/parameters/pagination.yaml#/limit'
       - $ref: '../components/parameters/locale-timezone.yaml#/xLocale'
       - $ref: '../components/parameters/locale-timezone.yaml#/xTimezone'
+      - $ref: '../components/parameters/locale-timezone.yaml#/timezoneQuery'
     responses:
       '200':
         description: Paginated seller ratings list.

@@ -1,8 +1,14 @@
 export function validateRequest(schema, { source = 'body' } = {}) {
   return (req, res, next) => {
     let data = req.body;
+    let queryTimeZone;
     if (source === 'query') {
       data = req.query;
+      if (data && Object.hasOwn(data, 'timezone')) {
+        queryTimeZone = data.timezone;
+        data = { ...data };
+        delete data.timezone;
+      }
     } else if (source === 'params') {
       data = req.params;
     }
@@ -31,7 +37,10 @@ export function validateRequest(schema, { source = 'body' } = {}) {
     }
 
     if (source === 'query') {
-      req.validatedQuery = value;
+      req.validatedQuery = {
+        ...value,
+        ...(queryTimeZone === undefined ? {} : { timezone: queryTimeZone }),
+      };
     } else if (source === 'params') {
       req.validatedParams = value;
     } else {

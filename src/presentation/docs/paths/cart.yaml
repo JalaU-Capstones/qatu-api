@@ -17,6 +17,7 @@ getOrClear:
           type: string
           enum: [product]
         example: product
+      - $ref: '../components/parameters/locale-timezone.yaml#/timezoneQuery'
     responses:
       '200':
         description: Cart contents.

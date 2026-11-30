@@ -72,3 +72,15 @@ xTimezone:
   schema:
     type: string
     example: 'America/Lima'
+
+timezoneQuery:
+  name: timezone
+  in: query
+  required: false
+  description: |
+    Fallback IANA time zone identifier for clients that cannot send the
+    `X-Timezone` header. The header takes precedence when it contains a valid
+    identifier. Invalid values silently fall through to `UTC`.
+  schema:
+    type: string
+  example: 'America/Bogota'
