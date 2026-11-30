@@ -1,5 +1,10 @@
 import { buildOrderStatusChangedEvent } from '../../domain/events/OrderStatusChanged.js';
 import {
+  AUDIT_ACTIONS,
+  AUDIT_EVENT_TYPES,
+  AUDIT_OUTCOMES,
+} from '../../domain/constants/auditLogEvents.js';
+import {
   assertTransition,
   timestampColumnForStatus,
 } from '../../domain/services/OrderStatusTransitionService.js';
@@ -7,7 +12,13 @@ import { OrderDetailDTO } from '../dtos/OrderDTO.js';
 
 export class UpdateOrderStatusUseCase {
   /** @param {{ orderRepository: object, outboxRepository: object, transactionManager: object, profileRepository?: object }} deps */
-  constructor({ orderRepository, outboxRepository, transactionManager, profileRepository } = {}) {
+  constructor({
+    orderRepository,
+    outboxRepository,
+    transactionManager,
+    profileRepository,
+    recordAuditEventUseCase,
+  } = {}) {
     if (!orderRepository) throw new Error('orderRepository is required');
     if (!outboxRepository) throw new Error('outboxRepository is required');
     if (!transactionManager) throw new Error('transactionManager is required');
@@ -15,6 +26,7 @@ export class UpdateOrderStatusUseCase {
     this.outboxRepository = outboxRepository;
     this.transactionManager = transactionManager;
     this.profileRepository = profileRepository;
+    this.recordAuditEventUseCase = recordAuditEventUseCase;
   }
 
   /** Transition status, enqueue OrderStatusChanged in the same transaction. */
@@ -85,6 +97,21 @@ export class UpdateOrderStatusUseCase {
         }),
         { transaction }
       );
+
+      if (this.recordAuditEventUseCase) {
+        await this.recordAuditEventUseCase.execute(
+          {
+            actor_id: userId,
+            event_type: AUDIT_EVENT_TYPES.BUSINESS_STATE,
+            action: AUDIT_ACTIONS.ORDER_STATUS_CHANGED,
+            entity_type: 'order',
+            entity_id: orderId,
+            outcome: AUDIT_OUTCOMES.SUCCESS,
+            changes: { from: fromStatus, to: nextStatus },
+          },
+          { transaction }
+        );
+      }
 
       return saved;
     });

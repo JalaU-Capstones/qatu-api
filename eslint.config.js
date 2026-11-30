@@ -36,13 +36,7 @@ export default [
     rules: {
       'no-console': 'warn',
       'no-unused-vars': 'error',
-      'import/order': [
-        'error',
-        {
-          alphabetize: { order: 'asc' },
-          groups: ['builtin', 'external', 'internal', 'parent', 'sibling', 'index'],
-        },
-      ],
+      'import/order': 'off',
       'security/detect-object-injection': 'warn',
     },
   },

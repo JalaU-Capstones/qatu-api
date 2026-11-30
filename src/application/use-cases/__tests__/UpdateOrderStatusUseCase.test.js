@@ -23,6 +23,7 @@ describe('UpdateOrderStatusUseCase', () => {
     sellerOwns = true,
     updated = null,
     roles = ['seller'],
+    recordAuditEventUseCase,
   } = {}) {
     const orderRepository = {
       findById: vi.fn().mockResolvedValue(order),
@@ -48,6 +49,7 @@ describe('UpdateOrderStatusUseCase', () => {
         outboxRepository,
         transactionManager,
         profileRepository,
+        recordAuditEventUseCase,
       }),
       orderRepository,
       outboxRepository,
@@ -166,6 +168,27 @@ describe('UpdateOrderStatusUseCase', () => {
     expect(orderRepository.findSellerIdsByOrderId).toHaveBeenCalledWith(orderId, {
       transaction: { id: 'tx' },
     });
+  });
+
+  it('records an order transition in the same transaction as the state update', async () => {
+    const recordAuditEventUseCase = { execute: vi.fn().mockResolvedValue(null) };
+    const { useCase, transactionManager } = buildUseCase({ recordAuditEventUseCase });
+
+    await useCase.execute({ orderId, userId: sellerId, nextStatus: 'shipped' });
+
+    expect(recordAuditEventUseCase.execute).toHaveBeenCalledWith(
+      {
+        actor_id: sellerId,
+        event_type: 'business.state',
+        action: 'order.status.changed',
+        entity_type: 'order',
+        entity_id: orderId,
+        outcome: 'success',
+        changes: { from: 'confirmed', to: 'shipped' },
+      },
+      { transaction: expect.any(Object) }
+    );
+    expect(transactionManager.run).toHaveBeenCalledOnce();
   });
 
   it('Scenario: Invalid status transition delivered → pending', async () => {

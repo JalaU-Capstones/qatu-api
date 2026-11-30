@@ -8,12 +8,13 @@ This document describes the canonical timestamp, time zone, and internationaliza
 
 The time zone architecture in Qatu API is designed to eliminate ambiguity, avoid distributed clock drift issues, and support multi-region audiences cleanly:
 
-1. **Storage & Serialization in UTC**:
+1. **UTC Storage, Time-Zone-Aware API Serialization**:
    - All temporal values stored in PostgreSQL database columns (`TIMESTAMPTZ`) are canonical UTC instants.
-   - All temporal values serialized in API request/response DTOs are strictly formatted in ISO-8601 with a literal `Z` timezone designator (e.g., `2026-11-29T14:30:00.000Z`).
-2. **Presentation Formatting Belongs to the Client**:
-   - The backend never transforms DTO timestamps into localized wall-clock strings unless generating an exported static document (such as a PDF invoice or CSV report).
-   - Web, mobile, and client applications format UTC ISO-8601 strings into the user's localized representation using client-side standard libraries (e.g., `Intl.DateTimeFormat`).
+   - API response timestamps remain RFC-3339 / ISO-8601 instants, formatted with the resolved IANA zone's numeric UTC offset (for example `2026-11-29T13:35:12.365-05:00` for `America/Bogota`, or a `Z` suffix for UTC).
+   - Formatting changes only the serialized representation. It does not change the stored instant, database query bounds, or mutation values.
+2. **Presentation Formatting**:
+   - The API uses native `Intl.DateTimeFormat` IANA rules to serialize recognized timestamp fields, including nested resources and response `meta.timestamp` values. Milliseconds are preserved and DST/half-hour offsets are applied for the instant's date.
+   - Clients can use `X-Resolved-Timezone` to identify the offset context and may still apply locale-specific display formatting with their own libraries.
 3. **Explicit Timezone Input Requirements**:
    - Any client payload providing an instant (such as scheduled publication times or filter bounds) must supply an explicit timezone offset (`+02:00`) or `Z`.
    - Timezone-naive strings (e.g., `2026-11-29 14:30:00`) are rejected at the validation layer with `400 VALIDATION_ERROR`.
@@ -80,10 +81,11 @@ The implementation resides in the domain and presentation layers to maintain cle
   - `resolveTimeZone(profileTimeZone, headerTimeZone)`: Deterministic timezone fallback resolver.
   - `parseUtcInstant(dateString)`: Safely parses ISO-8601 strings and rejects naive formats.
   - `formatUtcIso(date)`: Formats Date objects or milliseconds into canonical ISO-8601 UTC strings.
+  - `formatIsoWithTimeZone(instant, { timeZone })`: Serializes an instant as ISO-8601 with its effective IANA numeric offset.
 - **`src/presentation/middleware/timeZoneMiddleware.js`**:
-  - Express middleware mounted globally in `src/app.js`.
+  - Express middleware mounted before response-producing middleware in `src/app.js`.
   - Inspects `req.user`, `X-Timezone`, `X-Locale`, and `Accept-Language`.
-  - Attaches resolved `req.locale` and `req.timeZone` properties to the request object.
+  - Attaches resolved `req.locale` and `req.timeZone`, echoes `X-Resolved-Locale` / `X-Resolved-Timezone`, and transforms timestamp-named JSON fields without rewriting ordinary strings.
 
 ---
 
@@ -96,4 +98,4 @@ Time zone behavior is verified by dedicated unit and integration tests:
 - `src/presentation/middleware/__tests__/timeZoneMiddleware.test.js`:
   - Unit tests for request header resolution, user profile precedence, and fallback safety.
 - `src/presentation/routes/__tests__/timeZone.integration.test.js`:
-  - Integration test verifying that API responses return canonical UTC timestamps ending in `Z` and handle malformed headers smoothly.
+  - Integration test verifying nested resource and envelope timestamps use the requested offset, unrelated strings remain unchanged, and malformed headers fall back safely.

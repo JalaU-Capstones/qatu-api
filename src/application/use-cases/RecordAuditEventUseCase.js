@@ -64,9 +64,11 @@ export class RecordAuditEventUseCase {
     };
 
     if (transaction && typeof transaction.afterCommit === 'function') {
-      transaction.afterCommit(emitToFileSink);
+      transaction.afterCommit(() => {
+        void emitToFileSink();
+      });
     } else {
-      await emitToFileSink();
+      void emitToFileSink();
     }
 
     return persisted;

@@ -61,6 +61,8 @@ describe('Order Routes Integration - /v1/orders', () => {
           error: null,
         };
       }
+      // This mock compares fixed test fixtures; it does not validate production credentials.
+      // eslint-disable-next-line security/detect-possible-timing-attacks
       if (token === adminToken) {
         return {
           data: {

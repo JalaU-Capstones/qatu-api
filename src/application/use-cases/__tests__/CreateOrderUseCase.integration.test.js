@@ -3,8 +3,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { CannotBuyOwnProductError } from '../../../domain/errors/CheckoutErrors.js';
 import { InventoryService } from '../../../domain/services/InventoryService.js';
 import { OrderPricingService } from '../../../domain/services/OrderPricingService.js';
+import { RecordAuditEventUseCase } from '../RecordAuditEventUseCase.js';
 import { SequelizeTransactionManager } from '../../../infrastructure/persistence/SequelizeTransactionManager.js';
 import { createMigratedTestDatabase } from '../../../infrastructure/persistence/__tests__/helpers/migratedTestDatabase.js';
+import { AuditLogRepository } from '../../../infrastructure/persistence/repositories/AuditLogRepository.js';
 import { CartRepository } from '../../../infrastructure/persistence/repositories/CartRepository.js';
 import { OrderRepository } from '../../../infrastructure/persistence/repositories/OrderRepository.js';
 import { OutboxRepository } from '../../../infrastructure/persistence/repositories/OutboxRepository.js';
@@ -44,6 +46,7 @@ describe('CreateOrderUseCase (integration, real PostgreSQL)', { timeout: 30_000 
   let database;
   let sequelize;
   let paymentRepository;
+  let auditFileSink;
   let useCase;
 
   const q = (sql, replacements = {}) =>
@@ -86,6 +89,10 @@ describe('CreateOrderUseCase (integration, real PostgreSQL)', { timeout: 30_000 
       orderRepository: new OrderRepository({ db: sequelize }),
       paymentRepository,
       outboxRepository: new OutboxRepository({ db: sequelize }),
+      recordAuditEventUseCase: new RecordAuditEventUseCase({
+        auditLogRepository: new AuditLogRepository({ db: sequelize }),
+        auditFileSink,
+      }),
     });
   };
 
@@ -100,6 +107,7 @@ describe('CreateOrderUseCase (integration, real PostgreSQL)', { timeout: 30_000 
 
   beforeEach(async () => {
     await sequelize.query(`
+      delete from public.audit_logs;
       delete from public.outbox_events;
       delete from public.payments;
       delete from public.order_items;
@@ -115,6 +123,7 @@ describe('CreateOrderUseCase (integration, real PostgreSQL)', { timeout: 30_000 
         ('${BUYER_B}', 'b@example.com', '{"username":"buyer_b"}'),
         ('${SELLER}', 's@example.com', '{"username":"seller_x"}');
     `);
+    auditFileSink = { write: vi.fn().mockResolvedValue(undefined) };
     useCase = buildUseCase();
   });
 
@@ -143,6 +152,13 @@ describe('CreateOrderUseCase (integration, real PostgreSQL)', { timeout: 30_000 
 
       const orders = await q('select * from public.orders where buyer_id = :id', { id: BUYER_A });
       expect(orders).toHaveLength(1);
+      const [storedTimestamp] = await q(
+        `select to_char(created_at at time zone 'UTC',
+          'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as created_at_utc
+         from public.orders where id = :orderId`,
+        { orderId: orders[0].id }
+      );
+      expect(storedTimestamp.created_at_utc).toMatch(/Z$/);
       expect(orders[0].shipping_address).toMatchObject({
         full_name: 'Aaron Florez',
         phone: '71234567',
@@ -194,6 +210,23 @@ describe('CreateOrderUseCase (integration, real PostgreSQL)', { timeout: 30_000 
       });
 
       expect(await count('public.cart_items', 'user_id = :id', { id: BUYER_A })).toBe(0);
+
+      const auditRows = await q(
+        `select actor_id, event_type, action, entity_type, entity_id, outcome
+         from public.audit_logs where entity_id = :orderId`,
+        { orderId: orders[0].id }
+      );
+      expect(auditRows).toEqual([
+        {
+          actor_id: BUYER_A,
+          event_type: 'business.state',
+          action: 'order.created',
+          entity_type: 'order',
+          entity_id: orders[0].id,
+          outcome: 'success',
+        },
+      ]);
+      expect(auditFileSink.write).toHaveBeenCalledOnce();
     });
 
     it('charges the flat shipping fee below US$ 50 and satisfies the total consistency constraint', async () => {

@@ -17,10 +17,11 @@ info:
     Every rate-limited response includes `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers (plus `Retry-After` on `429 Too Many Requests`).
 
     **Localization & Time Zones (ADR-030):**
-    - All canonical timestamps stored and serialized in request/response bodies remain in strict UTC ISO-8601 (`Z`).
+    - PostgreSQL stores timestamps as canonical UTC instants. API response timestamp fields (including nested resources and `meta.timestamp`) are RFC-3339 / ISO-8601 strings serialized with the resolved time zone's offset; UTC responses use `Z`.
+    - Example: the UTC instant `2026-11-29T18:35:12.365Z` is returned as `2026-11-29T13:35:12.365-05:00` for `America/Bogota`. The instant and database value are unchanged.
     - Clients can send `X-Locale` (BCP 47 tag, e.g. `es-PE`, `es-CO`, `es-MX`, `pt-BR`) and `X-Timezone` (IANA timezone identifier, e.g. `America/Lima`, `America/Bogota`, `America/Mexico_City`).
-    - Resolution order: Authenticated user profile preference -> Request headers (`X-Locale`, `Accept-Language`, `X-Timezone`) -> Deterministic fallbacks (`en` / `UTC`).
-    - Every response echoes the effective settings in `X-Resolved-Locale` and `X-Resolved-Timezone` headers.
+    - Resolution order: available authenticated profile preference -> Request headers (`X-Locale`, `Accept-Language`, `X-Timezone`) -> deterministic fallbacks (`en` / `UTC`).
+    - Every response, including errors and health responses, echoes the effective settings in `X-Resolved-Locale` and `X-Resolved-Timezone` headers.
   contact:
     name: Qatu Team — Group 2
     url: https://gitlab.com/jala-university1/cohort-5/ES.CSSD-245.GA.T2.26.M2/SD/group-b/grupo-2

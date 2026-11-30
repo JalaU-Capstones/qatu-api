@@ -39,14 +39,15 @@ xTimezone:
   in: header
   required: false
   description: |
-    **IANA time zone identifier** used to interpret wall-clock times for the
-    client's local context. All canonical timestamps in API request/response
-    bodies remain in UTC ISO-8601 (`Z`) regardless of this header; the header
-    only affects human-readable formatting when the endpoint explicitly produces
-    localised output (e.g., exported documents).
+    **IANA time zone identifier** used to serialize API response timestamps.
+    PostgreSQL continues to store and query canonical UTC instants. Timestamp
+    fields in responses, including nested resources and `meta.timestamp`, are
+    formatted as RFC-3339 / ISO-8601 strings with the offset active in this zone
+    at the instant (for example `-05:00` for `America/Bogota`). UTC is returned
+    with a `Z` suffix. The represented instant is unchanged.
 
     **Resolution order (ADR-030):**
-    1. Authenticated user's saved profile `timezone` preference (highest priority).
+    1. Authenticated user's available saved profile `timezone` preference (highest priority).
     2. `X-Timezone` request header (this parameter).
     3. `?timezone` query parameter (fallback for clients that cannot set custom headers).
     4. Fallback: `UTC`.
@@ -63,9 +64,9 @@ xTimezone:
     | -------------------------------- | ------------------------------------- |
     | `America/Lima`                   | Peru (UTC-5, no DST)                  |
     | `America/Bogota`                 | Colombia (UTC-5, no DST)              |
-    | `America/Mexico_City`            | Mexico Central (UTC-6/UTC-5 w/ DST)   |
+    | `America/Mexico_City`            | Mexico Central (UTC-6)                |
     | `America/Argentina/Buenos_Aires` | Argentina (UTC-3, no DST)             |
-    | `America/Sao_Paulo`              | Brazil East (UTC-3/UTC-2 w/ DST)      |
+    | `America/Sao_Paulo`              | Brazil East (UTC-3)                   |
     | `America/Santiago`               | Chile (UTC-4/UTC-3 w/ DST)            |
     | `America/La_Paz`                 | Bolivia (UTC-4, no DST)               |
   schema:

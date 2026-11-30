@@ -70,6 +70,7 @@ describe('CreateOrderUseCase', () => {
       orderRepository: { createWithItems: vi.fn().mockResolvedValue(buildOrder()) },
       paymentRepository: { createPending: vi.fn().mockResolvedValue({ id: 'pay-1' }) },
       outboxRepository: { enqueue: vi.fn().mockResolvedValue('evt-1') },
+      recordAuditEventUseCase: { execute: vi.fn().mockResolvedValue(null) },
     };
     deps.inventoryService = new InventoryService({ productRepository: deps.productRepository });
     deps.pricingService = new OrderPricingService();
@@ -150,6 +151,17 @@ describe('CreateOrderUseCase', () => {
         { transaction }
       );
       expect(deps.cartRepository.clearCart).toHaveBeenCalledWith(BUYER_ID, { transaction });
+      expect(deps.recordAuditEventUseCase.execute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actor_id: BUYER_ID,
+          event_type: 'business.state',
+          action: 'order.created',
+          entity_type: 'order',
+          entity_id: ORDER_ID,
+          outcome: 'success',
+        }),
+        { transaction }
+      );
 
       expect(result.data.id).toBe(ORDER_ID);
       expect(result.data.order_number).toBe('ORD-00100042');

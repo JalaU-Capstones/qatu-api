@@ -60,7 +60,13 @@ To maintain high signal-to-noise ratio and prevent storage exhaustion, the audit
 | **Admin Mutation** | `admin.mutation`          | Category creation/updates, seller application approval/rejection, store suspensions.            |
 | **Admin Export**   | `admin.export`            | Bulk data downloads or report exports executed by administrators.                               |
 
-### 3.2 Noise Exclusion
+### 3.2 Platform Mutation Coverage
+
+The shared `auditEventMiddleware` records allowlisted API mutations after successful controller execution. It covers buyer registration and profile/avatar changes; seller application submission and review; category mutations; product lifecycle and image changes; OAuth exchange and session refresh; and administrative report requests. Checkout and order-status events are recorded from their use cases inside the existing database transaction, so audit rows roll back with failed order operations.
+
+The middleware never copies request bodies into audit metadata. It records only the route, method, result status, and allowlisted status transition. Authentication login/logout events remain recorded by the authentication controller. Audit event actions are registered in `src/domain/constants/auditLogEvents.js`; event-type constraint values are unchanged.
+
+### 3.3 Noise Exclusion
 
 The following high-frequency and low-risk interactions are explicitly excluded from the audit log:
 
@@ -132,7 +138,7 @@ GET /v1/admin/audit-logs
         "reason": "Business documentation verified"
       },
       "request_id": "req-98fbc184-e9ca-4cb7-86f3-11b2cb048cfa",
-      "created_at": "2026-11-29T14:32:00.000Z"
+      "created_at": "2026-11-29T09:32:00.000-05:00"
     }
   ],
   "meta": {
@@ -140,10 +146,12 @@ GET /v1/admin/audit-logs
     "limit": 20,
     "total": 1,
     "total_pages": 1,
-    "timestamp": "2026-11-29T14:35:10.123Z"
+    "timestamp": "2026-11-29T09:35:10.123-05:00"
   }
 }
 ```
+
+The record above illustrates the `America/Bogota` representation. Database `created_at` values remain canonical UTC; the API serializer applies the request's resolved time zone to audit-record timestamps and `meta.timestamp`.
 
 ---
 

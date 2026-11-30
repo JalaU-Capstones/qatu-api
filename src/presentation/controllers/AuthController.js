@@ -7,6 +7,7 @@ import {
 } from '../../domain/constants/auditLogEvents.js';
 import { clearSessionCookies, setSessionCookies } from '../../infrastructure/auth/cookieHelper.js';
 import { generateCsrfToken } from '../../infrastructure/auth/csrfHelper.js';
+import { logger } from '../../infrastructure/logging/logger.js';
 
 export class AuthController {
   /**
@@ -39,14 +40,17 @@ export class AuthController {
 
   /**
    * Fire-and-forget helper: records an audit event without blocking the response.
-   * File-sink and DB errors are swallowed so they never impact the core request.
+   * Audit errors are reported without changing the authentication response.
    *
    * @param {Object} eventInput - Audit event data
    */
   _auditAsync(eventInput) {
     if (!this.recordAuditEventUseCase) return;
-    this.recordAuditEventUseCase.execute(eventInput).catch(() => {
-      // Intentionally silent: audit failures must not affect the request
+    this.recordAuditEventUseCase.execute(eventInput).catch((error) => {
+      logger.error(
+        { err: error, action: eventInput.action },
+        'Authentication audit database write failed'
+      );
     });
   }
 

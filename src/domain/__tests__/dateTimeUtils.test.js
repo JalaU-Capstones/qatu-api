@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_LOCALE, DEFAULT_TIMEZONE } from '../constants/timeZones.js';
 import {
   formatLocalizedDateTime,
+  formatIsoWithTimeZone,
   formatUtcIso,
   isValidIanaTimeZone,
   isValidLocale,
@@ -144,6 +145,37 @@ describe('dateTimeUtils (SP-29 / ADR-030)', () => {
       const date = new Date('2026-11-29T18:35:12.000Z');
       expect(formatUtcIso(date)).toBe('2026-11-29T18:35:12.000Z');
       expect(formatUtcIso('2026-11-29T14:35:12-04:00')).toBe('2026-11-29T18:35:12.000Z');
+    });
+  });
+
+  describe('formatIsoWithTimeZone', () => {
+    const instant = '2026-11-29T18:35:12.365Z';
+
+    it.each([
+      ['America/Bogota', '2026-11-29T13:35:12.365-05:00'],
+      ['America/Argentina/Buenos_Aires', '2026-11-29T15:35:12.365-03:00'],
+      ['America/Mexico_City', '2026-11-29T12:35:12.365-06:00'],
+      ['Asia/Kolkata', '2026-11-30T00:05:12.365+05:30'],
+      ['UTC', '2026-11-29T18:35:12.365Z'],
+    ])('formats %s with its active offset and preserves milliseconds', (timeZone, expected) => {
+      expect(formatIsoWithTimeZone(instant, { timeZone })).toBe(expected);
+    });
+
+    it('applies the offset in effect at each daylight-saving transition', () => {
+      expect(
+        formatIsoWithTimeZone('2026-01-15T18:00:00.007Z', {
+          timeZone: 'America/Santiago',
+        })
+      ).toBe('2026-01-15T15:00:00.007-03:00');
+      expect(
+        formatIsoWithTimeZone('2026-07-15T18:00:00.007Z', {
+          timeZone: 'America/Santiago',
+        })
+      ).toBe('2026-07-15T14:00:00.007-04:00');
+    });
+
+    it('falls back to UTC for an invalid time zone', () => {
+      expect(formatIsoWithTimeZone(instant, { timeZone: 'Invalid/Zone' })).toBe(instant);
     });
   });
 

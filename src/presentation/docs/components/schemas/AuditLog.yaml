@@ -51,7 +51,7 @@ AuditLogEntry:
     created_at:
       type: string
       format: date-time
-      description: UTC timestamp serialized with a Z suffix.
+      description: RFC-3339 / ISO-8601 timestamp serialized with the resolved response time-zone offset.
 
 AuditLogPaginationMeta:
   type: object
@@ -83,7 +83,8 @@ AuditLogPaginationMeta:
     timestamp:
       type: string
       format: date-time
-      examples: ['2026-11-29T18:35:12.050Z']
+      description: Response generation time with the resolved time-zone offset; UTC uses Z.
+      examples: ['2026-11-29T13:35:12.050-05:00']
   additionalProperties: false
 
 AuditLogListResponse:

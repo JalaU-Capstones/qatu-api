@@ -2,7 +2,10 @@ import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
 import { env } from './infrastructure/config/env.js';
+import { AuditFileSink } from './infrastructure/logging/AuditFileSink.js';
+import { AuditLogRepository } from './infrastructure/persistence/repositories/AuditLogRepository.js';
 import { registerApiDocs } from './presentation/docs/swagger.js';
+import { RecordAuditEventUseCase } from './application/use-cases/RecordAuditEventUseCase.js';
 import { corsMiddleware } from './presentation/middleware/corsMiddleware.js';
 import { csrfMiddleware } from './presentation/middleware/csrfMiddleware.js';
 import { errorHandler } from './presentation/middleware/errorHandler.js';
@@ -12,6 +15,7 @@ import {
   createPublicLimiter,
 } from './presentation/middleware/rateLimiter.js';
 import { timeZoneMiddleware } from './presentation/middleware/timeZoneMiddleware.js';
+import { auditEventMiddleware } from './presentation/middleware/auditEventMiddleware.js';
 import { adminAuditLogRouter } from './presentation/routes/adminAuditLogRoutes.js';
 import { adminCategoryRouter } from './presentation/routes/adminCategoryRoutes.js';
 import { adminReportRouter } from './presentation/routes/adminReportRoutes.js';
@@ -42,8 +46,15 @@ export function createApp({
   adminCategoryRoutes = adminCategoryRouter,
   conversationRoutes = conversationRouter,
   notificationRoutes = notificationRouter,
+  recordAuditEventUseCase,
 } = {}) {
   const app = express();
+  const recordAuditUC =
+    recordAuditEventUseCase ||
+    new RecordAuditEventUseCase({
+      auditLogRepository: new AuditLogRepository(),
+      auditFileSink: new AuditFileSink(),
+    });
 
   if (env.TRUST_PROXY !== false) {
     app.set('trust proxy', env.TRUST_PROXY);
@@ -51,6 +62,9 @@ export function createApp({
 
   // Security Headers (CSP, HSTS, X-Frame-Options, X-Content-Type-Options, etc.)
   app.use(helmet());
+
+  // Resolve localization before any middleware can send a response.
+  app.use(timeZoneMiddleware);
 
   // Dedicated CORS Middleware
   app.use(corsMiddleware);
@@ -98,8 +112,7 @@ export function createApp({
   // CSRF Protection (verifies X-CSRF-Token on mutating requests that authenticate via cookies)
   app.use(csrfMiddleware);
 
-  // Time Zone & Locale Resolution (ADR-030)
-  app.use(timeZoneMiddleware);
+  app.use(auditEventMiddleware({ recordAuditEventUseCase: recordAuditUC }));
 
   // API Routes
   app.use('/v1/auth', authTierLimiter, authRoutes);

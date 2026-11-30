@@ -4,6 +4,11 @@ import {
   ProductUnavailableError,
 } from '../../domain/errors/CheckoutErrors.js';
 import { buildOrderPlacedEvent } from '../../domain/events/OrderPlaced.js';
+import {
+  AUDIT_ACTIONS,
+  AUDIT_EVENT_TYPES,
+  AUDIT_OUTCOMES,
+} from '../../domain/constants/auditLogEvents.js';
 import { OrderDetailDTO } from '../dtos/OrderDTO.js';
 import { assertNotAdmin } from '../utils/assertNotAdmin.js';
 
@@ -21,6 +26,7 @@ export class CreateOrderUseCase {
     paymentRepository,
     outboxRepository,
     profileRepository,
+    recordAuditEventUseCase,
   } = {}) {
     const dependencies = {
       transactionManager,
@@ -43,6 +49,7 @@ export class CreateOrderUseCase {
     this.paymentRepository = paymentRepository;
     this.outboxRepository = outboxRepository;
     this.profileRepository = profileRepository;
+    this.recordAuditEventUseCase = recordAuditEventUseCase;
   }
 
   async execute(requestDto) {
@@ -112,6 +119,21 @@ export class CreateOrderUseCase {
       );
 
       await this.cartRepository.clearCart(requestDto.buyerId, { transaction });
+
+      if (this.recordAuditEventUseCase) {
+        await this.recordAuditEventUseCase.execute(
+          {
+            actor_id: requestDto.buyerId,
+            event_type: AUDIT_EVENT_TYPES.BUSINESS_STATE,
+            action: AUDIT_ACTIONS.ORDER_CREATED,
+            entity_type: 'order',
+            entity_id: created.id,
+            outcome: AUDIT_OUTCOMES.SUCCESS,
+            changes: { status: created.status ?? 'pending' },
+          },
+          { transaction }
+        );
+      }
 
       return created;
     });

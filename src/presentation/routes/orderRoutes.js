@@ -2,10 +2,13 @@ import { Router } from 'express';
 import { CreateOrderUseCase } from '../../application/use-cases/CreateOrderUseCase.js';
 import { GetOrderByIdUseCase } from '../../application/use-cases/GetOrderByIdUseCase.js';
 import { ListOrdersUseCase } from '../../application/use-cases/ListOrdersUseCase.js';
+import { RecordAuditEventUseCase } from '../../application/use-cases/RecordAuditEventUseCase.js';
 import { UpdateOrderStatusUseCase } from '../../application/use-cases/UpdateOrderStatusUseCase.js';
 import { InventoryService } from '../../domain/services/InventoryService.js';
 import { OrderPricingService } from '../../domain/services/OrderPricingService.js';
+import { AuditFileSink } from '../../infrastructure/logging/AuditFileSink.js';
 import { SequelizeTransactionManager } from '../../infrastructure/persistence/SequelizeTransactionManager.js';
+import { AuditLogRepository } from '../../infrastructure/persistence/repositories/AuditLogRepository.js';
 import { CartRepository } from '../../infrastructure/persistence/repositories/CartRepository.js';
 import { OrderRepository } from '../../infrastructure/persistence/repositories/OrderRepository.js';
 import { OutboxRepository } from '../../infrastructure/persistence/repositories/OutboxRepository.js';
@@ -28,14 +31,28 @@ export function createOrderRouter({
   createOrderUseCase,
   updateOrderStatusUseCase,
   orderController,
+  auditLogRepository,
+  auditFileSink,
+  recordAuditEventUseCase,
 } = {}) {
   const router = Router();
+  const recordAuditUC =
+    recordAuditEventUseCase ||
+    new RecordAuditEventUseCase({
+      auditLogRepository: auditLogRepository || new AuditLogRepository(),
+      auditFileSink: auditFileSink !== undefined ? auditFileSink : new AuditFileSink(),
+    });
 
   const listUC = listOrdersUseCase || new ListOrdersUseCase({ orderRepository, profileRepository });
   const getByIdUC =
     getOrderByIdUseCase || new GetOrderByIdUseCase({ orderRepository, profileRepository });
   const createUC =
-    createOrderUseCase || buildDefaultCreateOrderUseCase({ orderRepository, profileRepository });
+    createOrderUseCase ||
+    buildDefaultCreateOrderUseCase({
+      orderRepository,
+      profileRepository,
+      recordAuditEventUseCase: recordAuditUC,
+    });
   const updateStatusUC =
     updateOrderStatusUseCase ||
     new UpdateOrderStatusUseCase({
@@ -43,6 +60,7 @@ export function createOrderRouter({
       outboxRepository: new OutboxRepository(),
       transactionManager: new SequelizeTransactionManager(),
       profileRepository,
+      recordAuditEventUseCase: recordAuditUC,
     });
 
   const controller =
@@ -88,6 +106,7 @@ export function createOrderRouter({
 function buildDefaultCreateOrderUseCase({
   orderRepository,
   profileRepository = new ProfileRepository(),
+  recordAuditEventUseCase,
 }) {
   return new CreateOrderUseCase({
     transactionManager: new SequelizeTransactionManager(),
@@ -98,6 +117,7 @@ function buildDefaultCreateOrderUseCase({
     paymentRepository: new PaymentRepository(),
     outboxRepository: new OutboxRepository(),
     profileRepository,
+    recordAuditEventUseCase,
   });
 }
 

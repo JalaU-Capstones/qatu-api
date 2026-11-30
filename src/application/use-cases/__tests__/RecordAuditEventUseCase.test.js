@@ -125,7 +125,7 @@ describe('RecordAuditEventUseCase', () => {
     expect(auditFileSink.write).not.toHaveBeenCalled();
   });
 
-  it('resiliently catches file-sink failure without failing the operation', async () => {
+  it('reports file-sink failures without delaying or failing the operation', async () => {
     const auditLogRepository = createMockRepo();
     const auditFileSink = {
       write: vi.fn(async () => {
@@ -152,7 +152,7 @@ describe('RecordAuditEventUseCase', () => {
     // Operation succeeded despite file sink failure
     expect(result).toBeInstanceOf(AuditEvent);
     expect(result.id).toBe(999);
-    // Error logged operationally
+    await vi.waitFor(() => expect(logger.error).toHaveBeenCalled());
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ eventId: 999 }),
       'Audit file sink write failed'

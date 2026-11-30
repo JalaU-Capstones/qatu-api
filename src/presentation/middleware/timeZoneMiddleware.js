@@ -1,4 +1,54 @@
-import { resolveLocale, resolveTimeZone } from '../../domain/utils/dateTimeUtils.js';
+import {
+  formatIsoWithTimeZone,
+  resolveLocale,
+  resolveTimeZone,
+} from '../../domain/utils/dateTimeUtils.js';
+import { ISO_8601_WITH_OFFSET_REGEX } from '../../domain/constants/timeZones.js';
+
+const TIMESTAMP_FIELD_PATTERN = /(?:_at|At|timestamp)$/i;
+
+function serializeTimestampFields(value, timeZone, fieldName = '', seen = new WeakSet()) {
+  if (value instanceof Date) {
+    return TIMESTAMP_FIELD_PATTERN.test(fieldName)
+      ? formatIsoWithTimeZone(value, { timeZone })
+      : value.toJSON();
+  }
+  if (typeof value === 'string' && TIMESTAMP_FIELD_PATTERN.test(fieldName)) {
+    if (ISO_8601_WITH_OFFSET_REGEX.test(value) && !Number.isNaN(Date.parse(value))) {
+      return formatIsoWithTimeZone(value, { timeZone });
+    }
+    return value;
+  }
+  if (!value || typeof value !== 'object') return value;
+  if (seen.has(value)) {
+    throw new TypeError('Converting circular structure to JSON');
+  }
+  seen.add(value);
+  try {
+    if (Array.isArray(value)) {
+      return value.map((item) => serializeTimestampFields(item, timeZone, fieldName, seen));
+    }
+    if (typeof value.toJSON === 'function') {
+      return serializeTimestampFields(value.toJSON(), timeZone, fieldName, seen);
+    }
+    return Object.fromEntries(
+      Object.entries(value).map(([key, child]) => [
+        key,
+        serializeTimestampFields(child, timeZone, key, seen),
+      ])
+    );
+  } finally {
+    seen.delete(value);
+  }
+}
+
+function installTimeZoneJsonSerializer(req, res) {
+  if (typeof res.json !== 'function') return;
+  const json = res.json;
+  res.json = function jsonWithResolvedTimeZone(body) {
+    return json.call(this, serializeTimestampFields(body, req.timeZone));
+  };
+}
 
 /**
  * Middleware that extracts and resolves presentation locale and IANA time zone
@@ -30,6 +80,8 @@ export function timeZoneMiddleware(req, res, next) {
     res.setHeader('X-Resolved-Locale', req.locale);
     res.setHeader('X-Resolved-Timezone', req.timeZone);
   }
+
+  installTimeZoneJsonSerializer(req, res);
 
   return next();
 }

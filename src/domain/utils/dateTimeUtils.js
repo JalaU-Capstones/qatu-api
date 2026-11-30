@@ -169,6 +169,38 @@ export function formatUtcIso(date) {
 }
 
 /**
+ * Formats an instant as an ISO-8601 timestamp with the offset active in an IANA
+ * time zone at that instant. The UTC instant and its millisecond precision are
+ * preserved; only its textual offset representation changes.
+ *
+ * @param {Date|string|number} instant
+ * @param {Object} [options]
+ * @param {string} [options.timeZone='UTC']
+ * @returns {string}
+ */
+export function formatIsoWithTimeZone(instant, { timeZone } = {}) {
+  const date = parseUtcInstant(instant);
+  const resolvedTimeZone = resolveTimeZone({ userTimeZone: timeZone });
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: resolvedTimeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    fractionalSecondDigits: 3,
+    hourCycle: 'h23',
+    timeZoneName: 'longOffset',
+  }).formatToParts(date);
+  const fields = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  const rawOffset = fields.timeZoneName === 'GMT' ? 'Z' : fields.timeZoneName.replace('GMT', '');
+  const offset = rawOffset === '+00:00' || rawOffset === '-00:00' ? 'Z' : rawOffset;
+
+  return `${fields.year}-${fields.month}-${fields.day}T${fields.hour}:${fields.minute}:${fields.second}.${fields.fractionalSecond}${offset}`;
+}
+
+/**
  * Formats a UTC instant into a localized string for human presentation.
  * Safely handles fallback if locale or timeZone is invalid.
  * Uses IANA rules to properly handle daylight-saving transitions.
