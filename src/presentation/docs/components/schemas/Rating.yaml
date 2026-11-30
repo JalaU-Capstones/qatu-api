@@ -1,5 +1,5 @@
 type: object
-description: A rating submitted by a buyer for a product or seller after a delivered order.
+description: A rating submitted by a buyer-only account for a product or seller after a delivered order containing that target. Each buyer may rate each product and seller once.
 required:
   - id
   - buyer_id

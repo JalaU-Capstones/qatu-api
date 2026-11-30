@@ -18,6 +18,7 @@ describe('RatingEligibilityService', () => {
     const service = new RatingEligibilityService({
       orderRepository,
       productRepository: { findById: vi.fn() },
+      profileRepository: { getRoleNames: vi.fn().mockResolvedValue(['buyer']) },
     });
 
     await expect(service.verify({ buyerId, orderId, productId })).resolves.toBe(true);
@@ -32,7 +33,11 @@ describe('RatingEligibilityService', () => {
       }),
     };
     const productRepository = { findById: vi.fn().mockResolvedValue({ seller_id: sellerId }) };
-    const service = new RatingEligibilityService({ orderRepository, productRepository });
+    const service = new RatingEligibilityService({
+      orderRepository,
+      productRepository,
+      profileRepository: { getRoleNames: vi.fn().mockResolvedValue(['buyer']) },
+    });
 
     await expect(service.verify({ buyerId, orderId, sellerId })).resolves.toBe(true);
   });
@@ -45,6 +50,7 @@ describe('RatingEligibilityService', () => {
           findById: vi.fn().mockResolvedValue({ buyerId, status, items: [{ productId }] }),
         },
         productRepository: { findById: vi.fn() },
+        profileRepository: { getRoleNames: vi.fn().mockResolvedValue(['buyer']) },
       });
       await expect(service.verify({ buyerId, orderId, productId })).resolves.toBe(false);
     }
@@ -68,9 +74,30 @@ describe('RatingEligibilityService', () => {
     const service = new RatingEligibilityService({
       orderRepository,
       productRepository: { findById: vi.fn() },
+      profileRepository: { getRoleNames: vi.fn().mockResolvedValue(['buyer']) },
     });
 
     await expect(service.verify({ buyerId, orderId, productId })).resolves.toBe(false);
     await expect(service.verify({ buyerId, orderId, productId })).resolves.toBe(false);
+  });
+
+  it.each([
+    { roles: ['seller'] },
+    { roles: ['admin'] },
+    { roles: ['buyer', 'seller'] },
+    { roles: ['buyer', 'admin'] },
+  ])('rejects non-buyer-only role sets $roles before checking orders', async ({ roles }) => {
+    const orderRepository = { findById: vi.fn() };
+    const service = new RatingEligibilityService({
+      orderRepository,
+      productRepository: { findById: vi.fn() },
+      profileRepository: { getRoleNames: vi.fn().mockResolvedValue(roles) },
+    });
+
+    await expect(service.verify({ buyerId, orderId, productId })).rejects.toMatchObject({
+      statusCode: 403,
+      code: 'FORBIDDEN',
+    });
+    expect(orderRepository.findById).not.toHaveBeenCalled();
   });
 });

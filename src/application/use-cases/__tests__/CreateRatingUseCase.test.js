@@ -29,7 +29,12 @@ function makeDeps(overrides = {}) {
       }),
     },
     productRepository: { findById: vi.fn().mockResolvedValue({ seller_id: sellerId }) },
-    profileRepository: { findById: vi.fn().mockResolvedValue({ id: sellerId }) },
+    profileRepository: {
+      findById: vi.fn().mockResolvedValue({ id: sellerId }),
+      getRoleNames: vi
+        .fn()
+        .mockImplementation(async (id) => (id === sellerId ? ['seller'] : ['buyer'])),
+    },
     outboxRepository: { enqueue: vi.fn().mockResolvedValue('event-id') },
     eligibilityService: { verify: vi.fn().mockResolvedValue(true) },
     recordAuditEventUseCase: { execute: vi.fn().mockResolvedValue({}) },
@@ -83,7 +88,10 @@ describe('CreateRatingUseCase', () => {
     );
   });
 
-  it('returns 409 for a duplicate target rating', async () => {
+  it.each([
+    { productId, sellerId: null },
+    { productId: null, sellerId },
+  ])('returns 409 when buyer has already rated target $productId/$sellerId', async (target) => {
     const deps = makeDeps({
       ratingRepository: {
         findDuplicate: vi.fn().mockResolvedValue({ id: 'existing-rating' }),
@@ -91,8 +99,43 @@ describe('CreateRatingUseCase', () => {
       },
     });
     const useCase = new CreateRatingUseCase(deps);
-    await expect(useCase.execute({ buyerId, orderId, productId, rating: 5 })).rejects.toMatchObject(
-      { statusCode: 409 }
+    await expect(useCase.execute({ buyerId, orderId, rating: 5, ...target })).rejects.toMatchObject(
+      { statusCode: 409, code: 'CONFLICT' }
     );
+    expect(deps.ratingRepository.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { roles: ['seller'] },
+    { roles: ['admin'] },
+    { roles: ['buyer', 'seller'] },
+    { roles: ['buyer', 'admin'] },
+  ])('rejects direct use-case calls for role set $roles', async ({ roles }) => {
+    const deps = makeDeps({
+      profileRepository: {
+        findById: vi.fn(),
+        getRoleNames: vi.fn().mockResolvedValue(roles),
+      },
+    });
+    const useCase = new CreateRatingUseCase(deps);
+
+    await expect(useCase.execute({ buyerId, orderId, productId, rating: 5 })).rejects.toMatchObject(
+      { statusCode: 403, code: 'FORBIDDEN' }
+    );
+    expect(deps.eligibilityService.verify).not.toHaveBeenCalled();
+    expect(deps.ratingRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('maps a concurrent database duplicate to 409', async () => {
+    const uniqueViolation = new Error('unique constraint');
+    uniqueViolation.original = { code: '23505' };
+    const deps = makeDeps({
+      transactionManager: { run: vi.fn().mockRejectedValue(uniqueViolation) },
+    });
+    const useCase = new CreateRatingUseCase(deps);
+    await expect(useCase.execute({ buyerId, orderId, sellerId, rating: 5 })).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'CONFLICT',
+    });
   });
 });

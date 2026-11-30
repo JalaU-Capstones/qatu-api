@@ -233,13 +233,13 @@ The session cookies use `SameSite=Strict`. This requires the frontend and API to
 
 **Valid deployments:**
 
-- `qatu.com` (FE) + `api.qatu.com` (BE) → same-site ✅
-- `qatu.app` (FE) + `qatu.app/api` (BE, reverse proxy) → same-origin ✅
-- Local dev (`localhost:5173` + `localhost:3000`) → same-site ✅
+- `qatu.com` (FE) + `api.qatu.com` (BE) → same-site
+- `qatu.app` (FE) + `qatu.app/api` (BE, reverse proxy) → same-origin
+- Local dev (`localhost:5173` + `localhost:3000`) → same-site
 
 **Invalid deployments (cookies will silently not be sent):**
 
-- `qatu.vercel.app` (FE) + `qatu-api.onrender.com` (BE) → cross-site ❌
+- `qatu.vercel.app` (FE) + `qatu-api.onrender.com` (BE) → cross-site
 
 If a cross-site deployment is ever required, change `sameSite` to `'none'` in `src/infrastructure/auth/cookieHelper.js` (requires HTTPS + `secure: true`). The CSRF double-submit pattern already covers CSRF defense, so the switch is safe — no additional code changes needed.
 
@@ -293,6 +293,15 @@ PostgreSQL stores and queries timestamp instants in UTC. Send `X-Timezone` with 
 
 See [.docs/TIME-ZONE-HANDLING.md](.docs/TIME-ZONE-HANDLING.md) for resolution details and examples.
 
+### Ratings
+
+Authenticated buyer-only accounts can rate a product or seller after an order
+containing the target has been delivered. Sellers and administrators are
+forbidden from submitting ratings. Each buyer can rate each product and each
+seller only once. Ratings recalculate averages and trigger a notification to
+the product owner or rated seller. See the [Ratings Guide](.docs/RATINGS.md)
+for eligibility rules and endpoint details.
+
 ### Catalog
 
 | Method | Endpoint         | Auth | Description                                                                                                                                                    |
@@ -318,6 +327,7 @@ Detailed documentation is available in the `.docs/` directory:
 - [Containerization](.docs/CONTAINERIZATION.md) — Docker multi-stage build, compose topology (dev/prod/dev-tools), deployment modes, debugging, and CI/CD publishing.
 - [Architecture](.docs/ARCHITECTURE.md) — Onion Architecture, layers, dependency rule, folder structure, cross-cutting concerns, and testing strategy.
 - [Checkout and Messaging](.docs/CHECKOUT.md) — US-10 checkout transaction, transactional outbox, RabbitMQ topology, error codes, local setup, tests and performance baseline.
+- [Ratings](.docs/RATINGS.md) — Buyer-only rating authorization, delivered-order eligibility, duplicate rules, average recalculation, notifications, and endpoints.
 - [Migrations](.docs/MIGRATIONS.md) — Migration workflow, naming conventions, RLS policies, trigger ordering, and seeder guidelines.
 - [OpenAPI Specification](.docs/OPENAPI.md) — OpenAPI 3.1 contract, Swagger UI, Redocly tooling, linting, and guide for adding endpoints.
 - [Troubleshooting](.docs/TROUBLESHOOTING.md) — Common issues with Docker, pnpm, Node.js, PostgreSQL, RabbitMQ, Husky, ESLint, Vitest, and Migrations.

@@ -14,6 +14,7 @@ import { RatingRepository } from '../../infrastructure/persistence/repositories/
 import { RecordAuditEventUseCase } from '../../application/use-cases/RecordAuditEventUseCase.js';
 import { RatingController } from '../controllers/RatingController.js';
 import { authMiddleware } from '../middleware/authMiddleware.js';
+import { requireBuyerRole } from '../middleware/requireBuyerRole.js';
 import { validateRequest } from '../middleware/validateRequest.js';
 import {
   createRatingSchema,
@@ -41,7 +42,11 @@ export function createRatingRouter({
       auditLogRepository: new AuditLogRepository(),
       auditFileSink: new AuditFileSink(),
     });
-  const eligibilityService = new RatingEligibilityService({ orderRepository, productRepository });
+  const eligibilityService = new RatingEligibilityService({
+    orderRepository,
+    productRepository,
+    profileRepository,
+  });
 
   const createUC =
     createRatingUseCase ||
@@ -67,8 +72,12 @@ export function createRatingRouter({
       getSellerRatingsUseCase: sellerUC,
     });
 
-  router.post('/ratings', authMiddleware, validateRequest(createRatingSchema), (req, res, next) =>
-    controller.create(req, res, next)
+  router.post(
+    '/ratings',
+    authMiddleware,
+    requireBuyerRole({ profileRepository }),
+    validateRequest(createRatingSchema),
+    (req, res, next) => controller.create(req, res, next)
   );
 
   router.get(

@@ -21,6 +21,7 @@ describe('Rating routes', () => {
   let createRatingUseCase;
   let getProductRatingsUseCase;
   let getSellerRatingsUseCase;
+  let profileRepository;
 
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -37,11 +38,13 @@ describe('Rating routes', () => {
     createRatingUseCase = { execute: vi.fn() };
     getProductRatingsUseCase = { execute: vi.fn() };
     getSellerRatingsUseCase = { execute: vi.fn() };
+    profileRepository = { getRoleNames: vi.fn().mockResolvedValue(['buyer']) };
     app = createApp({
       ratingRoutes: createRatingRouter({
         createRatingUseCase,
         getProductRatingsUseCase,
         getSellerRatingsUseCase,
+        profileRepository,
       }),
     });
   });
@@ -102,6 +105,24 @@ describe('Rating routes', () => {
       request(app).post('/v1/ratings').send({ order_id: ORDER_ID, seller_id: SELLER_ID, rating: 4 })
     );
     expect(response.status).toBe(409);
+  });
+
+  it.each([
+    ['seller', { seller_id: USER_ID }],
+    ['seller', { seller_id: SELLER_ID }],
+    ['seller', { product_id: PRODUCT_ID }],
+    ['admin', { product_id: PRODUCT_ID }],
+    ['admin', { seller_id: SELLER_ID }],
+  ])('blocks %s role from rating target %j', async (role, target) => {
+    profileRepository.getRoleNames.mockResolvedValue([role]);
+    const response = await withAuth(
+      request(app)
+        .post('/v1/ratings')
+        .send({ order_id: ORDER_ID, rating: 5, ...target })
+    );
+    expect(response.status).toBe(403);
+    expect(response.body.error.code).toBe('FORBIDDEN');
+    expect(createRatingUseCase.execute).not.toHaveBeenCalled();
   });
 
   it('lists product and seller ratings publicly', async () => {

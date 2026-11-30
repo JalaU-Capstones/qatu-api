@@ -3,8 +3,9 @@ create:
     operationId: createRating
     summary: Submit a rating
     description: |
-      Allows a buyer to rate a product after a completed order.
-      A buyer may only rate a product once per order. Ratings affect the product's and seller's average scores.
+      Only authenticated users whose sole application role is buyer may submit a rating. Users with a seller or admin role receive 403, including when rating themselves, another seller, or any product.
+      A product rating requires an order in delivered status containing that product. A seller rating requires a delivered order containing at least one product belonging to that seller.
+      Each buyer may submit only one rating per product and one rating per seller. A repeated target rating returns 409. Successful ratings recalculate the target's average and count and emit a notification to the product owner or rated seller.
     tags:
       - ratings
     parameters:
@@ -24,10 +25,11 @@ create:
               seller_id:
                 type: string
                 format: uuid
-                description: Identifier of the seller. Set this or product_id, not both.
+                description: Seller to rate. Provide this or product_id, but not both.
               product_id:
                 type: string
                 format: uuid
+                description: Product to rate. Provide this or seller_id, but not both.
                 example: '7e2b9a6c-1f2d-4b6e-8c3a-9d5f1e2a4b7c'
               order_id:
                 type: string
@@ -83,38 +85,13 @@ create:
       '401':
         $ref: '../components/responses/errors.yaml#/Unauthorized'
       '403':
+        description: The authenticated user is not a buyer-only account, or has no delivered order containing the target product/seller.
         $ref: '../components/responses/errors.yaml#/Forbidden'
       '409':
+        description: This buyer has already rated the target product or seller.
         $ref: '../components/responses/errors.yaml#/Conflict'
       '404':
         $ref: '../components/responses/errors.yaml#/NotFound'
-      '422':
-        description: Rating cannot be created due to business rules.
-        content:
-          application/json:
-            schema:
-              $ref: '../components/schemas/Error.yaml'
-            examples:
-              validation:
-                summary: Invalid rating value
-                value:
-                  error:
-                    code: 'VALIDATION_ERROR'
-                    message: 'The rating value must be between 1 and 5.'
-                    details:
-                      - field: 'rating'
-                        message: 'Rating must be between 1 and 5.'
-                  meta:
-                    timestamp: '2026-10-14T12:00:00.000Z'
-              notPurchased:
-                summary: Purchase required before rating
-                value:
-                  error:
-                    code: 'NOT_PURCHASED'
-                    message: 'You can only rate products or sellers you have purchased from.'
-                    details: []
-                  meta:
-                    timestamp: '2026-10-14T12:00:00.000Z'
       '500':
         $ref: '../components/responses/errors.yaml#/InternalServerError'
 
