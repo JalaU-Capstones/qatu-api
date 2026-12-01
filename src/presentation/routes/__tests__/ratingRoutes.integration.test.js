@@ -1,3 +1,4 @@
+import { URL } from 'node:url';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { QueryTypes, Sequelize } from 'sequelize';
 import request from 'supertest';
@@ -100,6 +101,8 @@ const buyerInsertPolicyMigration = (
 
 describe('Rating HTTP and persistence integration', () => {
   let container;
+  let adminSequelize;
+  let isolatedDbName;
   let sequelize;
   let ratingRepository;
   let outboxRepository;
@@ -112,12 +115,27 @@ describe('Rating HTTP and persistence integration', () => {
   let app;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:17-alpine')
-      .withDatabase('qatu_ratings_test')
-      .withUsername('test')
-      .withPassword('test')
-      .start();
-    sequelize = new Sequelize(container.getConnectionUri(), { logging: false });
+    if (process.env.TEST_DATABASE_URL) {
+      // CI: use the Postgres service instead of Testcontainers (no Docker in the runner)
+      const baseUrl = new URL(process.env.TEST_DATABASE_URL);
+      const originalDb = baseUrl.pathname.replace(/^\//, '') || 'postgres';
+      isolatedDbName = `${originalDb}_ratings`;
+      const adminUrl = new URL(process.env.TEST_DATABASE_URL);
+      adminUrl.pathname = '/postgres';
+      adminSequelize = new Sequelize(adminUrl.toString(), { logging: false });
+      await adminSequelize.query(`drop database if exists "${isolatedDbName}" with (force);`);
+      await adminSequelize.query(`create database "${isolatedDbName}";`);
+      const targetUrl = new URL(process.env.TEST_DATABASE_URL);
+      targetUrl.pathname = `/${isolatedDbName}`;
+      sequelize = new Sequelize(targetUrl.toString(), { logging: false });
+    } else {
+      container = await new PostgreSqlContainer('postgres:17-alpine')
+        .withDatabase('qatu_ratings_test')
+        .withUsername('test')
+        .withPassword('test')
+        .start();
+      sequelize = new Sequelize(container.getConnectionUri(), { logging: false });
+    }
     await sequelize.query('create extension if not exists pgcrypto');
     await sequelize.query(SCHEMA_SQL);
     await ratingsAverageMigration.up(sequelize.getQueryInterface());
@@ -128,6 +146,13 @@ describe('Rating HTTP and persistence integration', () => {
 
   afterAll(async () => {
     await sequelize?.close();
+    if (adminSequelize) {
+      try {
+        await adminSequelize.query(`drop database if exists "${isolatedDbName}" with (force);`);
+      } finally {
+        await adminSequelize.close();
+      }
+    }
     await container?.stop();
   });
 
