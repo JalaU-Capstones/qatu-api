@@ -137,6 +137,9 @@ sonarqube-check:
       sonar-scanner
       -Dsonar.projectKey=qatu-api
       -Dsonar.sources=src
+      -Dsonar.tests=src
+      -Dsonar.test.inclusions=**/*.test.js,**/__tests__/**
+      -Dsonar.exclusions=**/*.test.js,**/__tests__/**,src/infrastructure/persistence/migrations/**,src/infrastructure/persistence/seeders/**
       -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
       -Dsonar.host.url=$SONAR_HOST_URL
       -Dsonar.token=$SONAR_TOKEN
@@ -164,6 +167,9 @@ sonarqube-quality-gate:
       sonar-scanner
       -Dsonar.projectKey=qatu-api
       -Dsonar.sources=src
+      -Dsonar.tests=src
+      -Dsonar.test.inclusions=**/*.test.js,**/__tests__/**
+      -Dsonar.exclusions=**/*.test.js,**/__tests__/**,src/infrastructure/persistence/migrations/**,src/infrastructure/persistence/seeders/**
       -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
       -Dsonar.host.url=$SONAR_HOST_URL
       -Dsonar.token=$SONAR_TOKEN
