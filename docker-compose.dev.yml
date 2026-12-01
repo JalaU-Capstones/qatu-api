@@ -27,6 +27,7 @@ services:
       target: development
     command: sh -c "pnpm install --frozen-lockfile && pnpm dev"
     environment:
+      DEPLOY_MODE: development
       NODE_ENV: development
       # Seeds run automatically in dev (idempotent). Override in .env with RUN_SEEDS=false if needed.
       RUN_SEEDS: ${RUN_SEEDS:-true}

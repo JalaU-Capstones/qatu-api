@@ -4,7 +4,7 @@
 
 Qatu (Quechua word for "store") is an online digital marketplace where sellers can offer products to buyers.
 
-## Local development
+## Quick Start (local development)
 
 > **Bootstrap order matters.** See `.docs/MIGRATIONS.md` for the canonical sequence (`supabase start` → `supabase db reset` → `db:migrate` → `db:seed`).
 
@@ -45,7 +45,9 @@ Qatu (Quechua word for "store") is an online digital marketplace where sellers c
    cp .env.example .env
    ```
 
-   For Supabase configuration, follow the [Supabase Setup Guide](.docs/supabase/SETUP.md). Update `.env` with appropriate values.
+   The example defaults to local Supabase CLI for development. Supabase CLI
+   is development-only; production uses Supabase Cloud. See the
+   [Supabase Setup Guide](.docs/supabase/SETUP.md).
    Avatar storage uses Supabase Storage — see [.docs/SUPABASE-STORAGE-SETUP.md](.docs/SUPABASE-STORAGE-SETUP.md) for bucket configuration.
 
 4. **Start Infrastructure:**
@@ -111,33 +113,64 @@ curl -sG 'http://localhost:3000/v1/products' --data-urlencode "search='; DROP TA
 curl -s 'http://localhost:3000/v1/products?sort_by=price;DROP' | jq '.error.details'
 ```
 
-## Containerization
+## Deployment (development / production)
 
-The API runs in Docker for both development and production. Full guide: [`.docs/CONTAINERIZATION.md`](./.docs/CONTAINERIZATION.md).
-
-**Quick start (development):**
+Set `DEPLOY_MODE=development` and use the local Supabase CLI URL and database
+connection for development:
 
 ```bash
 cp .env.example .env
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 ```
 
-The API will be available at `http://localhost:3000/v1`. Health check: `curl http://localhost:3000/health`.
-
-**Quick start (production):**
+For production, set `DEPLOY_MODE=production`, `NODE_ENV=production`, and use
+the Supabase Cloud database connection string and project URL. Store runtime
+credentials in the deployment secret store (Ansible Vault for the supplied
+deployment). Do not use local Supabase CLI endpoints on production hosts.
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 ```
 
-**Images:**
+See [`.docs/CONTAINERIZATION.md`](./.docs/CONTAINERIZATION.md) for network
+topology, container health checks, and CI image publishing.
 
-- `ghcr.io/jalau-capstones/qatu-api:latest` (GHCR, via GitHub Actions)
-- `$CI_REGISTRY_IMAGE:latest` (GitLab Container Registry, via GitLab CI)
+## Environment Variables Reference
 
-Publishing is triggered by pushing a `v*` tag (e.g. `git tag v0.1.0 && git push origin v0.1.0`).
+| Variable                    | Purpose                                         | Development value                                                    | Production value                                        |
+| --------------------------- | ----------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------- |
+| `DEPLOY_MODE`               | Selects the documented deployment configuration | `development`                                                        | `production`                                            |
+| `NODE_ENV`                  | Node.js runtime mode                            | `development`                                                        | `production`                                            |
+| `DATABASE_URL`              | PostgreSQL connection                           | Local Supabase CLI connection                                        | Supabase Cloud connection string with `sslmode=require` |
+| `SUPABASE_URL`              | Supabase Auth and API origin                    | Local Supabase URL (`http://host.docker.internal:54321` from Docker) | `https://<project>.supabase.co`                         |
+| `SUPABASE_ANON_KEY`         | Public Supabase key used by API integrations    | Local project's anon key                                             | Cloud project's anon key                                |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side privileged Supabase access          | Local project's service-role key                                     | Cloud project's service-role key                        |
+| `JWT_SECRET`                | Verifies Supabase JWTs                          | Local development secret                                             | Production secret stored in Ansible Vault               |
+| `RABBITMQ_URL`              | API connection to the broker                    | `amqp://...@rabbitmq:5672`                                           | Broker URL on the private Docker network                |
+| `RABBITMQ_ENABLED`          | Enables asynchronous event publishing           | `false` by default                                                   | `true`                                                  |
+| `FRONTEND_URL`              | Canonical browser origin used for auth          | `http://localhost:5173`                                              | Public client origin                                    |
+| `ALLOWED_ORIGINS`           | CORS allowlist                                  | Local client origin(s)                                               | Public client origin(s)                                 |
+| `PUBLIC_APP_URL`            | Optional image URL rewrite prefix               | Empty (direct Storage URLs)                                          | Empty (direct Cloud Storage URLs)                       |
 
-See [`.docs/CONTAINERIZATION.md`](./.docs/CONTAINERIZATION.md) for prerequisites, all three environment modes (Supabase CLI on host / fully containerized / Supabase Cloud), debugging, and the "add a new service" checklist.
+`SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `DATABASE_URL`, and broker
+credentials are server-only secrets. Production values must not be committed
+or passed to the client build.
+
+## Secrets & Security Notes
+
+Keep `.env` files out of version control. Production secrets are maintained in
+encrypted Ansible Vault files; use a secrets manager with equivalent access
+controls elsewhere. The Supabase anon key is public, but the service-role key
+is privileged and must never be embedded in the frontend.
+
+## Troubleshooting
+
+- **API cannot connect to Supabase:** verify `DEPLOY_MODE` and check that local
+  Supabase CLI URLs are used only for development; production must use Cloud.
+- **Client requests fail:** verify the API container is healthy on `qatu-net`,
+  and that the client calls `/v1` through the reverse proxy.
+- **Startup fails due to missing variables:** compare `.env` with
+  `.env.example`; for production check the rendered Ansible environment.
 
 ## CI/CD Pipeline
 

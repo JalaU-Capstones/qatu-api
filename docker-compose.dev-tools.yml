@@ -22,15 +22,15 @@ services:
       PGADMIN_CONFIG_SERVER_MODE: 'False'
       PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: 'False'
       # pgAdmin v9 auto-imports servers.json on first boot when this env var
-      # points to it, pre-registering the postgres server so team members do
-      # not need to click "Add Server" manually. Update docker/pgadmin/pgpass
-      # if you change POSTGRES_PASSWORD.
+      # points to it, pre-registering the local Supabase database so team
+      # members do not need to click "Add Server" manually. Update
+      # docker/pgadmin/pgpass if the local database password changes.
       PGADMIN_SERVER_JSON_FILE: /pgadmin4/servers.json
     volumes:
       - pgadmin_data:/var/lib/pgadmin
       # pgAdmin v9 auto-imports servers.json on first boot (PGADMIN_SERVER_JSON_FILE above).
       # pgpass supplies the password so the connection works without manual entry.
-      # If you change POSTGRES_PASSWORD in .env, update docker/pgadmin/pgpass to match.
+      # Keep the password in docker/pgadmin/pgpass in sync with local Supabase.
       - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
       - ./docker/pgadmin/pgpass:/var/lib/pgadmin/pgpass:ro
     # No local postgres service (ADR-020). pgAdmin stays on qatu-net for the

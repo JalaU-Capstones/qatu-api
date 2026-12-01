@@ -1,14 +1,14 @@
 {
   "Servers": {
     "1": {
-      "Name": "Qatu Postgres (dev, Supabase CLI on host)",
+      "Name": "Qatu Supabase Database (local development)",
       "Group": "Servers",
       "Host": "host.docker.internal",
       "Port": 54322,
       "MaintenanceDB": "postgres",
       "Username": "postgres",
       "SSLMode": "prefer",
-      "Comment": "Mode A (ADR-020): Supabase CLI on host :54322"
+      "Comment": "Development only: local Supabase CLI on host :54322"
     }
   }
 }

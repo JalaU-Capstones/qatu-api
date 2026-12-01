@@ -54,8 +54,10 @@ services:
     env_file:
       - .env
     networks:
-      - back-end
-      - qatu-net
+      back-end: {}
+      qatu-net:
+        aliases:
+          - qatu-api
     depends_on:
       rabbitmq:
         condition: service_healthy

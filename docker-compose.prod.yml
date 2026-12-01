@@ -27,6 +27,7 @@ services:
       - '5000:3000'
     restart: unless-stopped
     environment:
+      DEPLOY_MODE: production
       NODE_ENV: production
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
       RUN_SEEDS: ${RUN_SEEDS:-false}
@@ -50,3 +51,4 @@ services:
       OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:-3}
       FRONTEND_URL: ${FRONTEND_URL}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
