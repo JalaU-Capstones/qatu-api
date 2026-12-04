@@ -1,0 +1,43 @@
+#!/bin/sh
+# Curl acceptance checks against the deployed Development API.
+# Passes only when every endpoint returns the expected HTTP status.
+# Override the target with ACCEPTANCE_BASE_URL.
+set -eu
+
+BASE="${ACCEPTANCE_BASE_URL:-https://devapi-codigorotosa.devops.jala.edu}"
+BASE="${BASE%/}"
+RETRIES="${ACCEPTANCE_RETRIES:-5}"
+DELAY="${ACCEPTANCE_RETRY_DELAY:-3}"
+TIMEOUT="${ACCEPTANCE_TIMEOUT:-20}"
+
+check() {
+  path="$1"
+  expected="$2"
+  attempt=1
+  while [ "$attempt" -le "$RETRIES" ]; do
+    code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time "$TIMEOUT" "${BASE}${path}" || printf '000')"
+    if [ "$code" = "$expected" ]; then
+      printf 'OK %s %s\n' "$code" "$path"
+      return 0
+    fi
+    printf 'attempt %s/%s got %s for %s (expected %s)\n' "$attempt" "$RETRIES" "$code" "$path" "$expected"
+    attempt=$((attempt + 1))
+    if [ "$attempt" -le "$RETRIES" ]; then
+      sleep "$DELAY"
+    fi
+  done
+  printf 'FAIL %s expected %s\n' "$path" "$expected" >&2
+  exit 1
+}
+
+printf 'Acceptance target: %s\n' "$BASE"
+
+# Six public endpoints. The lab criterion is HTTP 200.
+check /health 200
+check /v1/products 200
+check '/v1/products?page=1&limit=1' 200
+check '/v1/products?page=1&limit=5&sort_by=name&sort_order=asc' 200
+check /v1/categories 200
+check '/v1/categories?page=1&limit=5' 200
+
+printf 'Acceptance passed (6/6)\n'

@@ -8,6 +8,8 @@ stages:
   - sonarqube
   - build-image
   - push-image
+  - acceptance
+  - promote
 
 variables:
   PNPM_CACHE_FOLDER: '$CI_PROJECT_DIR/.pnpm-store'
@@ -278,4 +280,49 @@ push-image:
     - when: never
   needs:
     - job: build-image
+      artifacts: false
+
+# Stage 8: acceptance — curl the deployed Development API
+# Stage 9: promote — retag the tested DEV image to LTS on both registries
+# main only. The Development host must already be running that DEV image.
+acceptance:
+  stage: acceptance
+  image:
+    name: curlimages/curl:8.11.1
+    entrypoint: ['']
+  before_script: []
+  script:
+    - sh scripts/acceptance-test.sh
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  needs:
+    - job: test
+      artifacts: false
+
+promote:
+  stage: promote
+  image:
+    name: docker:27-cli
+    entrypoint: ['']
+  services:
+    - name: docker:27-dind
+      alias: docker
+      command: ['--tls=false']
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ''
+    GITLAB_REGISTRY: $CI_REGISTRY
+    GITLAB_REGISTRY_USER: $CI_REGISTRY_USER
+    GITLAB_REGISTRY_PASSWORD: $CI_REGISTRY_PASSWORD
+    GITLAB_IMAGE: $CI_REGISTRY_IMAGE
+  before_script: []
+  script:
+    - sh scripts/promote-lts.sh
+  after_script:
+    - docker logout "$CI_REGISTRY" || true
+    - docker logout ghcr.io || true
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  needs:
+    - job: acceptance
       artifacts: false
