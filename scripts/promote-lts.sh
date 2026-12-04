@@ -3,9 +3,12 @@
 # the GitLab Container Registry. Refuses to move an existing LTS tag to a
 # different digest. Does not rebuild the image.
 #
-# Required env: GITLAB_REGISTRY_USER, GITLAB_REGISTRY_PASSWORD, GHCR_USERNAME, GHCR_TOKEN.
-# Optional: VERSION (defaults to package.json), GITLAB_IMAGE, GITLAB_REGISTRY,
-#           GHCR_IMAGE, LTS_OUTAGE_NOTE.
+# Required env: GITLAB_IMAGE, GITLAB_REGISTRY_USER, GITLAB_REGISTRY_PASSWORD,
+#               GHCR_USERNAME, GHCR_TOKEN.
+# Optional: VERSION (defaults to package.json), GITLAB_REGISTRY, GHCR_IMAGE,
+#           LTS_OUTAGE_NOTE.
+# LTS_OUTAGE_NOTE does not check the other CI. Set it only when both providers
+# already passed this commit and one is down. Record the status page and time.
 set -eu
 
 VERSION="${VERSION:-}"
@@ -22,8 +25,11 @@ if [ -z "$VERSION" ]; then
 fi
 
 GITLAB_REGISTRY="${GITLAB_REGISTRY:-registry.gitlab.com}"
-GITLAB_IMAGE="${GITLAB_IMAGE:-registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sd/group-b/grupo-2/api}"
 GHCR_IMAGE="${GHCR_IMAGE:-ghcr.io/jalau-capstones/qatu-api}"
+if [ -z "${GITLAB_IMAGE:-}" ]; then
+  printf 'GITLAB_IMAGE is required\n' >&2
+  exit 1
+fi
 DEV_TAG="DEV-${VERSION}"
 LTS_TAG="LTS-${VERSION}"
 
@@ -37,8 +43,7 @@ if [ -z "${GHCR_USERNAME:-}" ] || [ -z "${GHCR_TOKEN:-}" ]; then
 fi
 
 if [ -n "${LTS_OUTAGE_NOTE:-}" ]; then
-  printf 'Provider outage exception: %s\n' "$LTS_OUTAGE_NOTE"
-  printf 'Acceptance already passed. Retag runs on this CI only.\n'
+  printf 'Provider outage exception recorded. Acceptance still runs on this CI.\n'
 fi
 
 printf '%s' "$GITLAB_REGISTRY_PASSWORD" | docker login "$GITLAB_REGISTRY" --username "$GITLAB_REGISTRY_USER" --password-stdin

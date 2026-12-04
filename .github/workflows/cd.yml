@@ -1,5 +1,10 @@
 name: CD
 
+# Outage exception: both providers normally run acceptance and promote for the
+# same main commit. If one is down after both already passed that SHA, rerun
+# this workflow on the available provider and set outage_note to the status
+# page and timestamp. This workflow does not query the other provider.
+
 on:
   push:
     branches:
@@ -26,7 +31,7 @@ jobs:
 
       - name: Run acceptance tests
         env:
-          ACCEPTANCE_BASE_URL: https://devapi-codigorotosa.devops.jala.edu
+          ACCEPTANCE_BASE_URL: ${{ vars.ACCEPTANCE_BASE_URL }}
         run: sh scripts/acceptance-test.sh
 
   promote:
@@ -48,6 +53,6 @@ jobs:
           GITLAB_REGISTRY_PASSWORD: ${{ secrets.GITLAB_REGISTRY_PASSWORD }}
           GHCR_USERNAME: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLAB_IMAGE: registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sd/group-b/grupo-2/api
+          GITLAB_IMAGE: ${{ vars.GITLAB_IMAGE }}
           LTS_OUTAGE_NOTE: ${{ github.event.inputs.outage_note }}
         run: sh scripts/promote-lts.sh

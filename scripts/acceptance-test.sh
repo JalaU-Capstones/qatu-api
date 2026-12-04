@@ -1,11 +1,14 @@
 #!/bin/sh
 # Curl acceptance checks against the deployed Development API.
 # Passes only when every endpoint returns the expected HTTP status.
-# Override the target with ACCEPTANCE_BASE_URL.
+# ACCEPTANCE_BASE_URL is required and must be set in CI, not in this file.
 set -eu
 
-BASE="${ACCEPTANCE_BASE_URL:-https://devapi-codigorotosa.devops.jala.edu}"
-BASE="${BASE%/}"
+if [ -z "${ACCEPTANCE_BASE_URL:-}" ]; then
+  printf 'ACCEPTANCE_BASE_URL is required\n' >&2
+  exit 1
+fi
+BASE="${ACCEPTANCE_BASE_URL%/}"
 RETRIES="${ACCEPTANCE_RETRIES:-5}"
 DELAY="${ACCEPTANCE_RETRY_DELAY:-3}"
 TIMEOUT="${ACCEPTANCE_TIMEOUT:-20}"
@@ -30,7 +33,7 @@ check() {
   exit 1
 }
 
-printf 'Acceptance target: %s\n' "$BASE"
+printf 'Acceptance target configured\n'
 
 # Six public endpoints. The lab criterion is HTTP 200.
 check /health 200

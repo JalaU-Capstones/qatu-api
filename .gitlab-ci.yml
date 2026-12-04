@@ -282,9 +282,13 @@ push-image:
     - job: build-image
       artifacts: false
 
-# Stage 8: acceptance — curl the deployed Development API
-# Stage 9: promote — retag the tested DEV image to LTS on both registries
+# Stage 8: acceptance — curl the deployed Development API.
+# ACCEPTANCE_BASE_URL comes from CI/CD variables. Do not write the host here.
+# Stage 9: promote — retag the tested DEV image to LTS on both registries.
 # main only. The Development host must already be running that DEV image.
+# Outage exception: if one provider is down after both already passed this
+# SHA, rerun on the available CI and set LTS_OUTAGE_NOTE to the status page
+# and timestamp. These jobs do not query the other provider.
 acceptance:
   stage: acceptance
   image:
