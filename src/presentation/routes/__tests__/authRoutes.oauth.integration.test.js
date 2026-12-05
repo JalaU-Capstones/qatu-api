@@ -122,6 +122,17 @@ const SCHEMA_SQL = `
     for each row execute function public.handle_new_user();
 `;
 
+const createTestSequelize = (connectionUri) =>
+  new Sequelize(connectionUri, {
+    logging: false,
+    pool: {
+      max: 1,
+      min: 0,
+      acquire: 10000,
+      idle: 1000,
+    },
+  });
+
 describe('POST /v1/auth/oauth/exchange (integration)', () => {
   let container;
   let sequelize;
@@ -139,24 +150,24 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
       const adminUrl = new URL(process.env.TEST_DATABASE_URL);
       adminUrl.pathname = '/postgres';
 
-      adminSequelize = new Sequelize(adminUrl.toString(), { logging: false });
+      adminSequelize = createTestSequelize(adminUrl.toString());
       await adminSequelize.query(`drop database if exists "${isolatedDbName}" with (force);`);
       await adminSequelize.query(`create database "${isolatedDbName}";`);
 
       const targetUrl = new URL(process.env.TEST_DATABASE_URL);
       targetUrl.pathname = `/${isolatedDbName}`;
-      sequelize = new Sequelize(targetUrl.toString(), { logging: false });
+      sequelize = createTestSequelize(targetUrl.toString());
     } else {
       container = await new PostgreSqlContainer('postgres:17-alpine')
         .withDatabase('qatu_test')
         .withUsername('test')
         .withPassword('test')
         .start();
-      sequelize = new Sequelize(container.getConnectionUri(), { logging: false });
+      sequelize = createTestSequelize(container.getConnectionUri());
     }
-
     await sequelize.query(SCHEMA_SQL);
     const profileRepository = new ProfileRepository({ db: sequelize });
+    const recordAuditEventUseCase = { execute: vi.fn().mockResolvedValue(null) };
 
     authServiceMock = {
       exchangeOAuthToken: vi.fn(),
@@ -165,9 +176,10 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
     const authRouter = createAuthRouter({
       authService: authServiceMock,
       profileRepository,
+      recordAuditEventUseCase,
     });
 
-    app = createApp({ authRoutes: authRouter });
+    app = createApp({ authRoutes: authRouter, recordAuditEventUseCase });
   }, 60000);
 
   afterAll(async () => {
@@ -309,7 +321,6 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
     };
 
     beforeEach(cleanup);
-    afterAll(cleanup);
 
     const insertOAuthUser = async (id, email) => {
       await sequelize.query(
