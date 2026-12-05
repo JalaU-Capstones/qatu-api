@@ -59,6 +59,32 @@ const invalidCategoryError = () => {
   return err;
 };
 
+function validateUpdateFields(fields) {
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
+    throw validationError('At least one field is required');
+  }
+  for (const key of FORBIDDEN_FIELDS) {
+    if (key in fields) throw validationError(`Cannot edit field: ${key}`);
+  }
+  if (!ALLOWED_FIELDS.some((key) => key in fields)) {
+    throw validationError('At least one field is required');
+  }
+}
+
+function validateProductState(product, fields) {
+  if (product.state === 'archived') throw invalidStateError('archived');
+  if (
+    product.state === 'published' &&
+    fields.currency !== undefined &&
+    fields.currency !== product.currency
+  ) {
+    const err = new Error('Cannot change currency on a published product. Unpublish it first.');
+    err.code = 'CANNOT_CHANGE_CURRENCY_ON_PUBLISHED';
+    err.statusCode = 409;
+    throw err;
+  }
+}
+
 export class UpdateProductUseCase {
   constructor({ productRepository, profileRepository } = {}) {
     if (!productRepository) throw new Error('productRepository is required');
@@ -79,38 +105,14 @@ export class UpdateProductUseCase {
 
     await assertNotAdmin(this.profileRepository, sellerId, 'Administrators cannot manage products');
 
-    if (!fields || typeof fields !== 'object' || Array.isArray(fields)) {
-      throw validationError('At least one field is required');
-    }
-
-    for (const key of FORBIDDEN_FIELDS) {
-      if (key in fields) {
-        throw validationError(`Cannot edit field: ${key}`);
-      }
-    }
-
-    const hasAllowedField = ALLOWED_FIELDS.some((key) => key in fields);
-    if (!hasAllowedField) {
-      throw validationError('At least one field is required');
-    }
+    validateUpdateFields(fields);
 
     const product = await this.productRepository.findById(productId);
     if (!product) throw notFoundError();
 
     if (product.seller_id !== sellerId) throw forbiddenError();
 
-    if (product.state === 'archived') throw invalidStateError('archived');
-
-    if (
-      product.state === 'published' &&
-      fields.currency !== undefined &&
-      fields.currency !== product.currency
-    ) {
-      const err = new Error('Cannot change currency on a published product. Unpublish it first.');
-      err.code = 'CANNOT_CHANGE_CURRENCY_ON_PUBLISHED';
-      err.statusCode = 409;
-      throw err;
-    }
+    validateProductState(product, fields);
 
     let updated;
     try {

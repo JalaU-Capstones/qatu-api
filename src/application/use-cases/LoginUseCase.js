@@ -2,6 +2,53 @@ import { ROLES, ROLE_DEFINITIONS } from '../../domain/constants/roles.js';
 import { Email } from '../../domain/value-objects/Email.js';
 import { LoginResponseDTO } from '../dtos/LoginDTO.js';
 
+function resolveRoles(profile, isoNow) {
+  if (profile?.roles && profile.roles.length > 0) {
+    return profile.roles.map((role) => ({
+      id: role.id,
+      name: role.name,
+      created_at: role.created_at || isoNow,
+    }));
+  }
+  return [{ id: ROLE_DEFINITIONS[ROLES.BUYER].id, name: ROLES.BUYER, created_at: isoNow }];
+}
+
+function resolveFallbackUsername(authResult, email) {
+  return authResult.user_metadata?.username || email.split('@')[0];
+}
+
+function buildExistingProfileData(profile, authResult, fallbackUsername, isoNow) {
+  return {
+    id: profile.id,
+    username: profile.username,
+    full_name: profile.fullName || profile.full_name || fallbackUsername,
+    email: profile.email || authResult.email,
+    avatar_path: profile.avatarPath ?? profile.avatar_path ?? null,
+    bio: profile.bio ?? null,
+    locale: profile.locale || 'en',
+    created_at: profile.createdAt
+      ? profile.createdAt.toISOString()
+      : authResult.created_at || isoNow,
+    updated_at: profile.updatedAt
+      ? profile.updatedAt.toISOString()
+      : authResult.created_at || isoNow,
+  };
+}
+
+function buildFallbackProfileData(authResult, fallbackUsername, isoNow) {
+  return {
+    id: authResult.id,
+    username: fallbackUsername,
+    full_name: authResult.user_metadata?.full_name || fallbackUsername,
+    email: authResult.email,
+    avatar_path: null,
+    bio: null,
+    locale: 'en',
+    created_at: authResult.created_at || isoNow,
+    updated_at: authResult.created_at || isoNow,
+  };
+}
+
 export class LoginUseCase {
   /**
    * @param {Object} dependencies
@@ -42,50 +89,11 @@ export class LoginUseCase {
     const isoNow = new Date().toISOString();
     const existingProfile = await this.profileRepository.findById(authResult.id);
 
-    const defaultRole = {
-      id: ROLE_DEFINITIONS[ROLES.BUYER].id,
-      name: ROLES.BUYER,
-      created_at: isoNow,
-    };
-
-    const roles =
-      existingProfile?.roles && existingProfile.roles.length > 0
-        ? existingProfile.roles.map((r) => ({
-            id: r.id,
-            name: r.name,
-            created_at: r.created_at || isoNow,
-          }))
-        : [defaultRole];
-
-    const fallbackUsername = authResult.user_metadata?.username || emailVO.getValue().split('@')[0];
-
+    const roles = resolveRoles(existingProfile, isoNow);
+    const fallbackUsername = resolveFallbackUsername(authResult, emailVO.getValue());
     const profileData = existingProfile
-      ? {
-          id: existingProfile.id,
-          username: existingProfile.username,
-          full_name: existingProfile.fullName || existingProfile.full_name || fallbackUsername,
-          email: existingProfile.email || authResult.email,
-          avatar_path: existingProfile.avatarPath ?? existingProfile.avatar_path ?? null,
-          bio: existingProfile.bio ?? null,
-          locale: existingProfile.locale || 'en',
-          created_at: existingProfile.createdAt
-            ? existingProfile.createdAt.toISOString()
-            : authResult.created_at || isoNow,
-          updated_at: existingProfile.updatedAt
-            ? existingProfile.updatedAt.toISOString()
-            : authResult.created_at || isoNow,
-        }
-      : {
-          id: authResult.id,
-          username: fallbackUsername,
-          full_name: authResult.user_metadata?.full_name || fallbackUsername,
-          email: authResult.email,
-          avatar_path: null,
-          bio: null,
-          locale: 'en',
-          created_at: authResult.created_at || isoNow,
-          updated_at: authResult.created_at || isoNow,
-        };
+      ? buildExistingProfileData(existingProfile, authResult, fallbackUsername, isoNow)
+      : buildFallbackProfileData(authResult, fallbackUsername, isoNow);
 
     return {
       response: new LoginResponseDTO({

@@ -1,5 +1,33 @@
 import { ROLES } from '../constants/roles.js';
 
+function validateProfileIdentity(id, username, fullName) {
+  if (!id) throw new Error('Profile id is required');
+  if (!username) throw new Error('Profile username is required');
+  if (!fullName) throw new Error('Profile full name is required');
+}
+
+function resolveAvatarPath(avatarPath, avatarSnakePath) {
+  if (avatarPath !== undefined && avatarPath !== null) return avatarPath;
+  return avatarSnakePath !== undefined ? avatarSnakePath : null;
+}
+
+function resolveRoleId(role) {
+  if (role === ROLES.SELLER) return 2;
+  if (role === ROLES.ADMIN) return 3;
+  return 1;
+}
+
+function resolveRoles(roles, role) {
+  if (Array.isArray(roles) && roles.length > 0) return roles;
+  return [
+    {
+      id: resolveRoleId(role),
+      name: role,
+      created_at: new Date().toISOString(),
+    },
+  ];
+}
+
 export class Profile {
   /**
    * @param {Object} params
@@ -36,24 +64,9 @@ export class Profile {
     created_at,
     updated_at,
   }) {
-    if (!id) {
-      throw new Error('Profile id is required');
-    }
-    if (!username) {
-      throw new Error('Profile username is required');
-    }
-
     const rawFullName = fullName !== undefined ? fullName : full_name;
-    if (!rawFullName) {
-      throw new Error('Profile full name is required');
-    }
-
-    const rawAvatar =
-      avatarPath !== undefined && avatarPath !== null
-        ? avatarPath
-        : avatar_path !== undefined
-          ? avatar_path
-          : null;
+    validateProfileIdentity(id, username, rawFullName);
+    const rawAvatar = resolveAvatarPath(avatarPath, avatar_path);
 
     this.id = id;
     this.username = typeof username === 'string' ? username : username.getValue();
@@ -66,16 +79,7 @@ export class Profile {
     this.locale = locale || 'en';
     this.role = role;
 
-    let roleId = 1;
-    if (role === ROLES.SELLER) roleId = 2;
-    else if (role === ROLES.ADMIN) roleId = 3;
-
-    const defaultRoleEntry = {
-      id: roleId,
-      name: role,
-      created_at: new Date().toISOString(),
-    };
-    this.roles = Array.isArray(roles) && roles.length > 0 ? roles : [defaultRoleEntry];
+    this.roles = resolveRoles(roles, role);
 
     const rawCreated = createdAt || created_at;
     const rawUpdated = updatedAt || updated_at;

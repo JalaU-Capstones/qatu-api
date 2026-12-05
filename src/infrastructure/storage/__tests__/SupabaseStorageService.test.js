@@ -221,7 +221,7 @@ describe('SupabaseStorageService', () => {
     });
   });
 
-  it('should construct full public URL from storageUrl when client.storage is not available', async () => {
+  it('should fail rather than return a URL when the scoped storage client is unavailable', async () => {
     createUserScopedSupabaseClient.mockReturnValueOnce({});
     const fallbackService = new SupabaseStorageService({
       client: {},
@@ -229,17 +229,18 @@ describe('SupabaseStorageService', () => {
       storageUrl: storageBaseUrl,
       uuidGenerator: () => fixedUuid,
     });
-    const result = await fallbackService.uploadAvatar({
-      userId,
-      buffer: sampleBuffer,
-      mimeType: 'image/jpeg',
-      extension: 'jpg',
-      accessToken: 'test-jwt',
-    });
 
-    expect(result).toEqual({
-      path: `avatars/${userId}/${fixedUuid}.jpg`,
-      publicUrl: `${storageBaseUrl}/avatars/${userId}/${fixedUuid}.jpg`,
+    await expect(
+      fallbackService.uploadAvatar({
+        userId,
+        buffer: sampleBuffer,
+        mimeType: 'image/jpeg',
+        extension: 'jpg',
+        accessToken: 'test-jwt',
+      })
+    ).rejects.toMatchObject({
+      code: 'STORAGE_UPLOAD_ERROR',
+      statusCode: 500,
     });
   });
 
@@ -452,6 +453,24 @@ describe('SupabaseStorageService', () => {
       expect(mockUpload).toHaveBeenCalledWith('fallback/key.png', expect.any(Buffer), {
         contentType: 'image/png',
         upsert: true,
+      });
+    });
+
+    it('fails explicitly when the storage client is unavailable', async () => {
+      const serviceWithoutStorage = new SupabaseStorageService({ client: {} });
+
+      await expect(
+        serviceWithoutStorage._uploadToStorage({
+          bucket: 'avatars',
+          objectKey: 'missing/key.png',
+          buffer: Buffer.from('x'),
+          contentType: 'image/png',
+          upsert: true,
+          uploadType: 'avatar',
+        })
+      ).rejects.toMatchObject({
+        code: 'STORAGE_UPLOAD_ERROR',
+        statusCode: 500,
       });
     });
   });

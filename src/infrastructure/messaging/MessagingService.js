@@ -146,11 +146,15 @@ export class MessagingService {
 
     this.connection = null;
     this.outboxPublisher.detach();
-    void this.notificationConsumer.stop();
+    Promise.resolve(this.notificationConsumer.stop()).catch((error) => {
+      this.logger.warn({ err: error }, 'RabbitMQ notification consumer stop failed');
+    });
 
     if (!this._stopped) {
       this.logger.warn('RabbitMQ connection lost; reconnecting');
-      void this._connectWithBackoff();
+      Promise.resolve(this._connectWithBackoff()).catch((error) => {
+        this.logger.warn({ err: error }, 'RabbitMQ reconnection failed');
+      });
     }
   }
 }

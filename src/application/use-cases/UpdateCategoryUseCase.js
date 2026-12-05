@@ -27,47 +27,11 @@ export class UpdateCategoryUseCase {
 
     const updates = {};
 
-    if (name !== undefined) {
-      const trimmedName = typeof name === 'string' ? name.trim() : '';
-      if (trimmedName.length < 2 || trimmedName.length > 80) {
-        throw createHttpError(
-          400,
-          'VALIDATION_ERROR',
-          'Category name must be between 2 and 80 characters.'
-        );
-      }
-      const duplicateName = await this.categoryRepository.findByName(trimmedName);
-      if (duplicateName && duplicateName.id !== categoryId) {
-        throw createHttpError(409, 'CONFLICT', 'A category with this name already exists');
-      }
-      updates.name = trimmedName;
-    }
-
-    if (slug !== undefined) {
-      const normalizedSlug = slug.trim().toLowerCase();
-      const duplicateSlug = await this.categoryRepository.findBySlug(normalizedSlug);
-      if (duplicateSlug && duplicateSlug.id !== categoryId) {
-        throw createHttpError(409, 'CONFLICT', 'A category with this slug already exists');
-      }
-      updates.slug = normalizedSlug;
-    }
-
-    if (description !== undefined) {
-      updates.description = description ? description.trim() : null;
-    }
-
-    if (parent_id !== undefined) {
-      if (parent_id === categoryId) {
-        throw createHttpError(422, 'UNPROCESSABLE_ENTITY', 'A category cannot be its own parent');
-      }
-      if (parent_id !== null) {
-        const parent = await this.categoryRepository.findById(parent_id);
-        if (!parent) {
-          throw createHttpError(404, 'NOT_FOUND', 'Parent category not found');
-        }
-      }
-      updates.parent_id = parent_id;
-    }
+    if (name !== undefined) updates.name = await this._resolveName(name, categoryId);
+    if (slug !== undefined) updates.slug = await this._resolveSlug(slug, categoryId);
+    if (description !== undefined) updates.description = description ? description.trim() : null;
+    if (parent_id !== undefined)
+      updates.parent_id = await this._resolveParent(parent_id, categoryId);
 
     const updated = await this.categoryRepository.update(categoryId, updates);
 
@@ -75,5 +39,40 @@ export class UpdateCategoryUseCase {
       data: new CategoryListItemDTO(updated).toJSON(),
       meta: { timestamp: new Date().toISOString() },
     };
+  }
+
+  async _resolveName(name, categoryId) {
+    const trimmedName = typeof name === 'string' ? name.trim() : '';
+    if (trimmedName.length < 2 || trimmedName.length > 80) {
+      throw createHttpError(
+        400,
+        'VALIDATION_ERROR',
+        'Category name must be between 2 and 80 characters.'
+      );
+    }
+    const duplicateName = await this.categoryRepository.findByName(trimmedName);
+    if (duplicateName && duplicateName.id !== categoryId) {
+      throw createHttpError(409, 'CONFLICT', 'A category with this name already exists');
+    }
+    return trimmedName;
+  }
+
+  async _resolveSlug(slug, categoryId) {
+    const normalizedSlug = slug.trim().toLowerCase();
+    const duplicateSlug = await this.categoryRepository.findBySlug(normalizedSlug);
+    if (duplicateSlug && duplicateSlug.id !== categoryId) {
+      throw createHttpError(409, 'CONFLICT', 'A category with this slug already exists');
+    }
+    return normalizedSlug;
+  }
+
+  async _resolveParent(parentId, categoryId) {
+    if (parentId === categoryId) {
+      throw createHttpError(422, 'UNPROCESSABLE_ENTITY', 'A category cannot be its own parent');
+    }
+    if (parentId !== null && !(await this.categoryRepository.findById(parentId))) {
+      throw createHttpError(404, 'NOT_FOUND', 'Parent category not found');
+    }
+    return parentId;
   }
 }

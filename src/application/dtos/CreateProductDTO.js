@@ -1,3 +1,15 @@
+function normalizeText(value, fallback = '') {
+  return typeof value === 'string' ? value.trim() : (value ?? fallback);
+}
+
+function normalizeCurrency(value) {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim().toUpperCase() : 'USD';
+}
+
+function normalizeAttributes(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
 export class CreateProductRequestDTO {
   /**
    * @param {Object} input
@@ -15,31 +27,14 @@ export class CreateProductRequestDTO {
     const rawCategoryId = input.categoryId ?? input.category_id;
     const rawAttributes = input.attributes ?? {};
 
-    this.sellerId =
-      typeof input.sellerId === 'string' ? input.sellerId.trim() : (input.sellerId ?? '');
-    this.name = typeof input.name === 'string' ? input.name.trim() : (input.name ?? '');
-    this.slug = typeof input.slug === 'string' ? input.slug.trim() : (input.slug ?? '');
-    this.description =
-      typeof input.description === 'string'
-        ? input.description.trim()
-        : (input.description ?? null);
-    this.price =
-      input.price !== undefined && input.price !== null && input.price !== ''
-        ? Number(input.price)
-        : 0;
-    this.currency =
-      typeof input.currency === 'string' && input.currency.trim() !== ''
-        ? input.currency.trim().toUpperCase()
-        : 'USD';
-    this.stock =
-      input.stock !== undefined && input.stock !== null && input.stock !== ''
-        ? Number(input.stock)
-        : 0;
-    this.categoryId =
-      typeof rawCategoryId === 'string' ? rawCategoryId.trim() : (rawCategoryId ?? '');
-    this.attributes =
-      rawAttributes && typeof rawAttributes === 'object' && !Array.isArray(rawAttributes)
-        ? rawAttributes
-        : {};
+    this.sellerId = normalizeText(input.sellerId);
+    this.name = normalizeText(input.name);
+    this.slug = normalizeText(input.slug);
+    this.description = normalizeText(input.description, null);
+    this.price = input.price != null ? Number(input.price) : 0;
+    this.currency = normalizeCurrency(input.currency);
+    this.stock = input.stock != null ? Number(input.stock) : 0;
+    this.categoryId = normalizeText(rawCategoryId);
+    this.attributes = normalizeAttributes(rawAttributes);
   }
 }

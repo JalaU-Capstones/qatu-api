@@ -179,7 +179,6 @@ jobs:
     name: SonarQube Analysis
     runs-on: ubuntu-latest
     needs: coverage
-    continue-on-error: true
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
       SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
@@ -204,6 +203,9 @@ jobs:
           args: >-
             -Dsonar.projectKey=qatu-api
             -Dsonar.sources=src
+            -Dsonar.tests=src
+            -Dsonar.test.inclusions=**/*.test.js,**/*.spec.js,**/__tests__/**
+            -Dsonar.exclusions=**/*.test.js,**/*.spec.js,**/__tests__/**,src/infrastructure/persistence/migrations/**,src/infrastructure/persistence/seeders/**
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
 
       - name: SonarQube Quality Gate

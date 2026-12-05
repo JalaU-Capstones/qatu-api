@@ -50,6 +50,10 @@ describe('sequelize environment branches', () => {
 
   it('enables SSL and disables console logging in production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('DATABASE_URL', 'postgresql://test:test@localhost:5432/qatu_test');
+    vi.stubEnv('SUPABASE_URL', 'https://test.supabase.co');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'test-anon-key');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-role-key');
 
     const reloaded = await loadSequelize();
 

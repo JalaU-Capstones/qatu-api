@@ -87,21 +87,13 @@ export class CreateProductUseCase {
         };
       } catch (error) {
         lastError = error;
-
-        if (this._isPostgresUniqueViolation(error)) {
-          if (clientProvidedSlug || this._isSlugUniqueViolation(error)) {
-            if (clientProvidedSlug || index === candidates.length - 1) {
-              throw createSlugAlreadyExistsError();
-            }
-            continue;
-          }
-        }
-
-        if (this._isPostgresForeignKeyViolation(error)) {
-          throw createInvalidCategoryError();
-        }
-
-        throw error;
+        const shouldTryNextCandidate = this._handleCreateError(
+          error,
+          clientProvidedSlug,
+          index,
+          candidates.length
+        );
+        if (shouldTryNextCandidate) continue;
       }
     }
 
@@ -110,6 +102,22 @@ export class CreateProductUseCase {
     }
 
     throw lastError ?? new Error('Product creation failed');
+  }
+
+  _handleCreateError(error, clientProvidedSlug, candidateIndex, candidateCount) {
+    if (this._isPostgresUniqueViolation(error)) {
+      if (clientProvidedSlug || this._isSlugUniqueViolation(error)) {
+        if (clientProvidedSlug || candidateIndex === candidateCount - 1) {
+          throw createSlugAlreadyExistsError();
+        }
+        return true;
+      }
+    }
+
+    if (this._isPostgresForeignKeyViolation(error)) {
+      throw createInvalidCategoryError();
+    }
+    throw error;
   }
 
   _buildSlugCandidates(name) {

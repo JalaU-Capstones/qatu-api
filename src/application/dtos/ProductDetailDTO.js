@@ -1,5 +1,36 @@
 import { resolveImageUrl } from '../utils/imageUrl.js';
 
+function dateToIso(value) {
+  return value ? new Date(value).toISOString() : null;
+}
+
+function mapProductImage(image) {
+  return {
+    ...image,
+    path: resolveImageUrl(image.path, 'product-images'),
+  };
+}
+
+function normalizeSeller(seller, sellerId) {
+  if (!seller || typeof seller !== 'object') return null;
+  return {
+    ...seller,
+    id: seller.id || sellerId,
+    username: seller.username || null,
+    full_name: seller.full_name || null,
+    avatar_path: resolveImageUrl(seller.avatar_path, 'avatars'),
+  };
+}
+
+function normalizeCategory(category, categoryId) {
+  if (!category) return null;
+  return {
+    id: category.id || categoryId,
+    name: category.name || null,
+    slug: category.slug || null,
+  };
+}
+
 export class GetProductDetailRequestDTO {
   /**
    * @param {Object} params
@@ -33,39 +64,15 @@ export class ProductDetailDTO {
         ? rawData.attributes
         : {};
     this.primary_image_path = resolveImageUrl(rawData.primary_image_path, 'product-images');
-    this.images = Array.isArray(rawData.images)
-      ? rawData.images.map((img) => ({
-          ...img,
-          path: resolveImageUrl(img.path, 'product-images'),
-        }))
-      : [];
-    this.seller =
-      rawData.seller && typeof rawData.seller === 'object'
-        ? {
-            ...rawData.seller,
-            id: rawData.seller.id || rawData.seller_id,
-            username: rawData.seller.username || null,
-            full_name: rawData.seller.full_name || null,
-            avatar_path: resolveImageUrl(rawData.seller.avatar_path, 'avatars'),
-          }
-        : null;
-    this.category = rawData.category
-      ? {
-          id: rawData.category.id || rawData.category_id,
-          name: rawData.category.name || null,
-          slug: rawData.category.slug || null,
-        }
-      : null;
+    this.images = Array.isArray(rawData.images) ? rawData.images.map(mapProductImage) : [];
+    this.seller = normalizeSeller(rawData.seller, rawData.seller_id);
+    this.category = normalizeCategory(rawData.category, rawData.category_id);
     this.state = rawData.state || 'draft';
     this.average_rating = rawData.average_rating !== undefined ? Number(rawData.average_rating) : 0;
     this.ratings_count = rawData.ratings_count !== undefined ? Number(rawData.ratings_count) : 0;
-    this.published_at = rawData.published_at ? new Date(rawData.published_at).toISOString() : null;
-    this.created_at = rawData.created_at
-      ? new Date(rawData.created_at).toISOString()
-      : new Date().toISOString();
-    this.updated_at = rawData.updated_at
-      ? new Date(rawData.updated_at).toISOString()
-      : new Date().toISOString();
+    this.published_at = dateToIso(rawData.published_at);
+    this.created_at = dateToIso(rawData.created_at) || new Date().toISOString();
+    this.updated_at = dateToIso(rawData.updated_at) || new Date().toISOString();
   }
 
   toJSON() {

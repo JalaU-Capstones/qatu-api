@@ -33,6 +33,34 @@ const errors = {
   },
 };
 
+function validateUploadInput({ productId, sellerId, accessToken }) {
+  if (!accessToken) throw errors.validationError('accessToken is required');
+  if (!productId || !UUID_RE.test(productId)) {
+    throw errors.validationError('productId must be a valid UUID');
+  }
+  if (!sellerId) throw errors.validationError('sellerId is required');
+}
+
+function validateImageFile(file) {
+  if (!file || !file.buffer || !file.size) {
+    throw errors.validationError('image file is required');
+  }
+  const declaredMime = (file?.mimeType || '').toLowerCase();
+  const detectedMime = detectImageMimeType(file?.buffer);
+  if (!detectedMime) {
+    const err = new Error('File content is not a valid JPEG, PNG, or WebP image.');
+    err.code = 'INVALID_FILE_FORMAT';
+    err.statusCode = 422;
+    throw err;
+  }
+  if (detectedMime !== declaredMime) {
+    const err = new Error('File content does not match the declared image format.');
+    err.code = 'INVALID_FILE_FORMAT';
+    err.statusCode = 422;
+    throw err;
+  }
+}
+
 export class UploadProductImageUseCase {
   constructor({ productRepository, storageService, profileRepository } = {}) {
     if (!productRepository) throw new Error('productRepository is required');
@@ -43,21 +71,11 @@ export class UploadProductImageUseCase {
   }
 
   async execute({ productId, sellerId, file, altText = null, position = null, accessToken } = {}) {
-    if (!accessToken) {
-      throw errors.validationError('accessToken is required');
-    }
-    if (!productId || !UUID_RE.test(productId)) {
-      throw errors.validationError('productId must be a valid UUID');
-    }
-    if (!sellerId) {
-      throw errors.validationError('sellerId is required');
-    }
+    validateUploadInput({ productId, sellerId, accessToken });
 
     await assertNotAdmin(this.profileRepository, sellerId, 'Administrators cannot manage products');
 
-    if (!file || !file.buffer || !file.size) {
-      throw errors.validationError('image file is required');
-    }
+    if (!file || !file.buffer || !file.size) throw errors.validationError('image file is required');
 
     const product = await this.productRepository.findById(productId);
     if (!product) throw errors.notFoundError();
@@ -71,20 +89,7 @@ export class UploadProductImageUseCase {
       throw errors.imageLimitError();
     }
 
-    const declaredMime = (file?.mimeType || '').toLowerCase();
-    const detectedMime = detectImageMimeType(file?.buffer);
-    if (!detectedMime) {
-      const err = new Error('File content is not a valid JPEG, PNG, or WebP image.');
-      err.code = 'INVALID_FILE_FORMAT';
-      err.statusCode = 422;
-      throw err;
-    }
-    if (detectedMime !== declaredMime) {
-      const err = new Error('File content does not match the declared image format.');
-      err.code = 'INVALID_FILE_FORMAT';
-      err.statusCode = 422;
-      throw err;
-    }
+    validateImageFile(file);
 
     const extension = this.#extensionFromMime(file.mimeType, file.originalName);
 

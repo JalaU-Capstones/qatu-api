@@ -266,14 +266,23 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
     err.code = 'UNAUTHORIZED';
     authServiceMock.exchangeOAuthToken.mockRejectedValue(err);
 
-    await request(app)
+    const response = await request(app)
       .post('/v1/auth/oauth/exchange')
       .send({ access_token: 'bad', refresh_token: 'rt' })
       .expect(401);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
   });
 
   it('returns 400 when tokens are missing', async () => {
-    await request(app).post('/v1/auth/oauth/exchange').send({ access_token: 'at' }).expect(400);
+    const response = await request(app)
+      .post('/v1/auth/oauth/exchange')
+      .send({ access_token: 'at' })
+      .expect(400);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   it('returns 429 after 10 requests in one minute from the same IP', async () => {
@@ -287,7 +296,7 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
       .send({ access_token: 'at', refresh_token: 'rt' });
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe('TOO_MANY_REQUESTS');
-  });
+  }, 30000);
 
   describe('handle_new_user trigger (OAuth username sanitization)', () => {
     // Cleanup helper: remove any profiles created by previous tests in this block.

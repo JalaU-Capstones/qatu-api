@@ -83,21 +83,19 @@ export function sanitizeAuditData(value) {
     return value.map((item) => sanitizeAuditData(item));
   }
 
-  const sanitized = {};
+  const sanitizedEntries = [];
   for (const [key, val] of Object.entries(value)) {
     if (isOmittedSystemKey(key)) {
       continue;
     }
     if (isSensitiveKey(key)) {
-      // eslint-disable-next-line security/detect-object-injection
-      sanitized[key] = '[REDACTED]';
+      sanitizedEntries.push([key, '[REDACTED]']);
     } else {
-      // eslint-disable-next-line security/detect-object-injection
-      sanitized[key] = sanitizeAuditData(val);
+      sanitizedEntries.push([key, sanitizeAuditData(val)]);
     }
   }
 
-  return sanitized;
+  return Object.fromEntries(sanitizedEntries);
 }
 
 /**
@@ -116,6 +114,39 @@ export function isAuditableEvent({ event_type, action, outcome } = {}) {
   return true;
 }
 
+function isOperationalAction(action) {
+  if (typeof action !== 'string') return false;
+  const lowerAction = action.toLowerCase();
+  return (
+    lowerAction.includes('health') ||
+    lowerAction.includes('metrics') ||
+    lowerAction.includes('telemetry')
+  );
+}
+
+function isHealthPath(path) {
+  return ['/health', '/ready', '/live', '/metrics'].includes(path);
+}
+
+function isStaticAssetPath(path) {
+  return (
+    /\.(png|jpg|jpeg|gif|svg|ico|css|js|map|woff|woff2|ttf|eot)$/i.test(path) ||
+    path.startsWith('/static/') ||
+    path.startsWith('/assets/') ||
+    path.startsWith('/favicon')
+  );
+}
+
+function isRoutineRead(path, method) {
+  if (method.toUpperCase() !== 'GET') return false;
+  return (
+    path.startsWith('/v1/products') ||
+    path.startsWith('/v1/categories') ||
+    path === '/v1/cart' ||
+    path.startsWith('/v1/notifications')
+  );
+}
+
 /**
  * Identifies high-volume or operational noise requests that must NEVER be recorded in audit logs.
  *
@@ -126,53 +157,13 @@ export function isAuditableEvent({ event_type, action, outcome } = {}) {
  * @returns {boolean}
  */
 export function isNoiseEvent({ path, method, action } = {}) {
-  if (typeof action === 'string') {
-    const lowerAction = action.toLowerCase();
-    if (
-      lowerAction.includes('health') ||
-      lowerAction.includes('metrics') ||
-      lowerAction.includes('telemetry')
-    ) {
-      return true;
-    }
-  }
+  if (isOperationalAction(action)) return true;
+  if (typeof path !== 'string') return false;
 
-  if (typeof path === 'string') {
-    const cleanPath = path.split('?')[0].toLowerCase();
-
-    // Health, readiness, liveness probes
-    if (
-      cleanPath === '/health' ||
-      cleanPath === '/ready' ||
-      cleanPath === '/live' ||
-      cleanPath === '/metrics'
-    ) {
-      return true;
-    }
-
-    // Static assets
-    if (
-      /\.(png|jpg|jpeg|gif|svg|ico|css|js|map|woff|woff2|ttf|eot)$/i.test(cleanPath) ||
-      cleanPath.startsWith('/static/') ||
-      cleanPath.startsWith('/assets/') ||
-      cleanPath.startsWith('/favicon')
-    ) {
-      return true;
-    }
-
-    // Routine reads, polling
-    const upperMethod = (method || '').toUpperCase();
-    if (upperMethod === 'GET') {
-      if (
-        cleanPath.startsWith('/v1/products') ||
-        cleanPath.startsWith('/v1/categories') ||
-        cleanPath === '/v1/cart' ||
-        cleanPath.startsWith('/v1/notifications')
-      ) {
-        return true;
-      }
-    }
-  }
-
-  return false;
+  const cleanPath = path.split('?')[0].toLowerCase();
+  return (
+    isHealthPath(cleanPath) ||
+    isStaticAssetPath(cleanPath) ||
+    isRoutineRead(cleanPath, (method || '').toUpperCase())
+  );
 }
