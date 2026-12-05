@@ -1,0 +1,95 @@
+#!/bin/sh
+# Retag the published DEV image to LTS and copy that manifest to GHCR and
+# the GitLab Container Registry. Refuses to move an existing LTS tag to a
+# different digest. Does not rebuild the image.
+#
+# Required env: GITLAB_IMAGE, GITLAB_REGISTRY_USER, GITLAB_REGISTRY_PASSWORD,
+#               GHCR_USERNAME, GHCR_TOKEN.
+# Optional: VERSION (defaults to package.json), GITLAB_REGISTRY, GHCR_IMAGE,
+#           LTS_OUTAGE_NOTE.
+# LTS_OUTAGE_NOTE does not check the other CI. Set it only when both providers
+# already passed this commit and one is down. Record the status page and time.
+set -eu
+
+VERSION="${VERSION:-}"
+if [ -z "$VERSION" ] && [ -n "${CI_COMMIT_TAG:-}" ]; then
+  VERSION="${CI_COMMIT_TAG#v}"
+fi
+if [ -z "$VERSION" ]; then
+  VERSION="$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' package.json | head -1)"
+fi
+VERSION="${VERSION#v}"
+if [ -z "$VERSION" ]; then
+  printf 'Could not resolve the release version\n' >&2
+  exit 1
+fi
+
+GITLAB_REGISTRY="${GITLAB_REGISTRY:-registry.gitlab.com}"
+GHCR_IMAGE="${GHCR_IMAGE:-ghcr.io/jalau-capstones/qatu-api}"
+if [ -z "${GITLAB_IMAGE:-}" ]; then
+  printf 'GITLAB_IMAGE is required\n' >&2
+  exit 1
+fi
+DEV_TAG="DEV-${VERSION}"
+LTS_TAG="LTS-${VERSION}"
+
+if [ -z "${GITLAB_REGISTRY_USER:-}" ] || [ -z "${GITLAB_REGISTRY_PASSWORD:-}" ]; then
+  printf 'GitLab registry credentials are missing\n' >&2
+  exit 1
+fi
+if [ -z "${GHCR_USERNAME:-}" ] || [ -z "${GHCR_TOKEN:-}" ]; then
+  printf 'GHCR credentials are missing\n' >&2
+  exit 1
+fi
+
+if [ -n "${LTS_OUTAGE_NOTE:-}" ]; then
+  printf 'Provider outage exception recorded. Acceptance still runs on this CI.\n'
+fi
+
+printf '%s' "$GITLAB_REGISTRY_PASSWORD" | docker login "$GITLAB_REGISTRY" --username "$GITLAB_REGISTRY_USER" --password-stdin
+printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
+
+digest_of() {
+  docker buildx imagetools inspect "$1" --format '{{.Digest}}' 2>/dev/null || true
+}
+
+SOURCE="${GITLAB_IMAGE}:${DEV_TAG}"
+SOURCE_DIGEST="$(digest_of "$SOURCE")"
+if [ -z "$SOURCE_DIGEST" ]; then
+  SOURCE="${GHCR_IMAGE}:${DEV_TAG}"
+  SOURCE_DIGEST="$(digest_of "$SOURCE")"
+fi
+if [ -z "$SOURCE_DIGEST" ]; then
+  printf 'DEV tag %s was not found in GitLab registry or GHCR\n' "$DEV_TAG" >&2
+  exit 1
+fi
+printf 'Source %s %s\n' "$SOURCE" "$SOURCE_DIGEST"
+
+promote_one() {
+  target="$1"
+  current="$(digest_of "$target")"
+  if [ -n "$current" ] && [ "$current" != "$SOURCE_DIGEST" ]; then
+    printf 'Refusing to move %s from %s to %s\n' "$target" "$current" "$SOURCE_DIGEST" >&2
+    exit 1
+  fi
+  if [ "$current" = "$SOURCE_DIGEST" ]; then
+    printf 'Already promoted: %s\n' "$target"
+    return 0
+  fi
+  docker buildx imagetools create --tag "$target" "$SOURCE"
+}
+
+promote_one "${GITLAB_IMAGE}:${LTS_TAG}"
+promote_one "${GHCR_IMAGE}:${LTS_TAG}"
+
+gitlab_digest="$(digest_of "${GITLAB_IMAGE}:${LTS_TAG}")"
+ghcr_digest="$(digest_of "${GHCR_IMAGE}:${LTS_TAG}")"
+if [ "$gitlab_digest" != "$SOURCE_DIGEST" ] || [ "$ghcr_digest" != "$SOURCE_DIGEST" ]; then
+  printf 'Digest mismatch after promote. gitlab=%s ghcr=%s source=%s\n' \
+    "$gitlab_digest" "$ghcr_digest" "$SOURCE_DIGEST" >&2
+  exit 1
+fi
+
+printf 'Promoted %s to both registries at %s\n' "$LTS_TAG" "$SOURCE_DIGEST"
+docker logout "$GITLAB_REGISTRY" >/dev/null 2>&1 || true
+docker logout ghcr.io >/dev/null 2>&1 || true

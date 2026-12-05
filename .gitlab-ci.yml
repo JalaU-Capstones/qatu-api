@@ -8,6 +8,9 @@ stages:
   - sonarqube
   - build-image
   - push-image
+  - migrate
+  - acceptance
+  - promote
 
 variables:
   GIT_DEPTH: '0'
@@ -277,4 +280,63 @@ push-image:
     - when: never
   needs:
     - job: build-image
+      artifacts: false
+
+# push-image stays before acceptance and runs only on v* tags.
+# On main the DEV image is already published; these jobs do not build it.
+# migrate runs before acceptance. The container entrypoint also runs
+# db:migrate before the API listens. CD_DATABASE_URL is optional and must
+# Outage exception: if one provider is down after both already passed this
+# SHA, rerun on the available CI and set LTS_OUTAGE_NOTE to the status page
+# and timestamp. These jobs do not query the other provider.
+migrate:
+  stage: migrate
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  script:
+    - sh scripts/cd-migrate.sh
+  needs:
+    - job: test
+      artifacts: false
+
+acceptance:
+  stage: acceptance
+  image:
+    name: curlimages/curl:8.11.1
+    entrypoint: ['']
+  before_script: []
+  script:
+    - sh scripts/acceptance-test.sh
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  needs:
+    - job: migrate
+      artifacts: false
+
+promote:
+  stage: promote
+  image:
+    name: docker:27-cli
+    entrypoint: ['']
+  services:
+    - name: docker:27-dind
+      alias: docker
+      command: ['--tls=false']
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ''
+    GITLAB_REGISTRY: $CI_REGISTRY
+    GITLAB_REGISTRY_USER: $CI_REGISTRY_USER
+    GITLAB_REGISTRY_PASSWORD: $CI_REGISTRY_PASSWORD
+    GITLAB_IMAGE: $CI_REGISTRY_IMAGE
+  before_script: []
+  script:
+    - sh scripts/promote-lts.sh
+  after_script:
+    - docker logout "$CI_REGISTRY" || true
+    - docker logout ghcr.io || true
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  needs:
+    - job: acceptance
       artifacts: false

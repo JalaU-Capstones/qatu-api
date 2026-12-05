@@ -174,7 +174,7 @@ is privileged and must never be embedded in the frontend.
 
 ## CI/CD Pipeline
 
-The API uses **GitLab CI** with 6 stages, plus a mirror on **GitHub Actions** for open-source distribution. See [.docs/CI.md](.docs/CI.md) for the full guide.
+The API uses **GitLab CI**, plus a mirror on **GitHub Actions**. See [.docs/CI.md](.docs/CI.md) for the full guide.
 
 ### Pipeline stages
 
@@ -186,6 +186,25 @@ The API uses **GitLab CI** with 6 stages, plus a mirror on **GitHub Actions** fo
 | 4   | `coverage`    | Coverage report (Cobertura artifact)                                 | all branches + tags |
 | 5   | `build-image` | Docker image build + temp tag push (Dockerfile validation)           | all branches + tags |
 | 6   | `push-image`  | Final image tags pushed to GitLab Container Registry                 | `v*` tags only      |
+| 7   | `migrate`     | Apply pending Development migrations, then wait for `/health`        | `main` only         |
+| 8   | `acceptance`  | Curl the deployed Development API (public 200 and protected 401)     | `main` only         |
+| 9   | `promote`     | Copy the tested `DEV-X.Y.Z` digest to `LTS-X.Y.Z` on both registries | `main` only         |
+
+`push-image` is before `acceptance`. It does not run on `main`; that branch promotes the `DEV` image already published by a `v*` tag. The version bump stays on a `release/vX.Y.Z` branch, not on this feature work.
+
+### CD variables
+
+Set these in the CI provider. Do not commit the values.
+
+| Name                                                                  | GitHub                                | GitLab                                      |
+| --------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------- |
+| `ACCEPTANCE_BASE_URL`                                                 | Repository variable                   | CI/CD variable, protected                   |
+| `GITLAB_IMAGE`                                                        | Repository variable                   | Not used. The job uses `$CI_REGISTRY_IMAGE` |
+| `GITLAB_REGISTRY`, `GITLAB_REGISTRY_USER`, `GITLAB_REGISTRY_PASSWORD` | Secrets                               | Built in as `CI_REGISTRY*`                  |
+| `GHCR_USERNAME`, `GHCR_TOKEN`                                         | Not used. Actions uses `GITHUB_TOKEN` | CI/CD variables, protected and masked       |
+| `CD_DATABASE_URL`                                                     | Secret, optional                      | CI/CD variable, optional, masked            |
+
+`CD_DATABASE_URL` is the Development database URL. Set it only when the runner can reach that database. When it is unset, `scripts/cd-migrate.sh` does not open the database: `docker/entrypoint.sh` already runs `db:migrate` before the API listens, and the job waits until `GET /health` returns 200.
 
 ### Image tags
 
