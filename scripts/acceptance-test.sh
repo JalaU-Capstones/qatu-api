@@ -43,4 +43,8 @@ check '/v1/products?page=1&limit=5&sort_by=name&sort_order=asc' 200
 check /v1/categories 200
 check '/v1/categories?page=1&limit=5' 200
 
-printf 'Acceptance passed (6/6)\n'
+#Protected routes must reject anonymous callers. Empty login is 400, not 401
+check /v1/conversations 401
+check /v1/cart 401
+
+printf 'Acceptance passed\n'

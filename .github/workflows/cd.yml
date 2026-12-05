@@ -21,9 +21,37 @@ permissions:
   packages: write
 
 jobs:
+  migrate:
+    name: migrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply pending Development migrations
+        env:
+          ACCEPTANCE_BASE_URL: ${{ vars.ACCEPTANCE_BASE_URL }}
+          CD_DATABASE_URL: ${{ secrets.CD_DATABASE_URL }}
+        run: sh scripts/cd-migrate.sh
+
   acceptance:
     name: acceptance
     runs-on: ubuntu-latest
+    needs: migrate
     timeout-minutes: 10
     steps:
       - name: Checkout repository

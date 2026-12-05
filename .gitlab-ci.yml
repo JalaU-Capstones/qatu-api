@@ -8,6 +8,7 @@ stages:
   - sonarqube
   - build-image
   - push-image
+  - migrate
   - acceptance
   - promote
 
@@ -282,13 +283,23 @@ push-image:
     - job: build-image
       artifacts: false
 
-# Stage 8: acceptance — curl the deployed Development API.
-# ACCEPTANCE_BASE_URL comes from CI/CD variables. Do not write the host here.
-# Stage 9: promote — retag the tested DEV image to LTS on both registries.
-# main only. The Development host must already be running that DEV image.
+# push-image stays before acceptance and runs only on v* tags.
+# On main the DEV image is already published; these jobs do not build it.
+# migrate runs before acceptance. The container entrypoint also runs
+# db:migrate before the API listens. CD_DATABASE_URL is optional and must
 # Outage exception: if one provider is down after both already passed this
 # SHA, rerun on the available CI and set LTS_OUTAGE_NOTE to the status page
 # and timestamp. These jobs do not query the other provider.
+migrate:
+  stage: migrate
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  script:
+    - sh scripts/cd-migrate.sh
+  needs:
+    - job: test
+      artifacts: false
+
 acceptance:
   stage: acceptance
   image:
@@ -300,7 +311,7 @@ acceptance:
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
   needs:
-    - job: test
+    - job: migrate
       artifacts: false
 
 promote:
