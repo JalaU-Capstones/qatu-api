@@ -132,24 +132,20 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
 
   beforeAll(async () => {
     if (process.env.TEST_DATABASE_URL) {
-      try {
-        const url = new URL(process.env.TEST_DATABASE_URL);
-        const originalDb = url.pathname.replace(/^\//, '') || 'postgres';
-        isolatedDbName = `${originalDb}_oauth`;
+      const url = new URL(process.env.TEST_DATABASE_URL);
+      const originalDb = url.pathname.replace(/^\//, '') || 'postgres';
+      isolatedDbName = `${originalDb}_oauth`;
 
-        const adminUrl = new URL(process.env.TEST_DATABASE_URL);
-        adminUrl.pathname = '/postgres';
+      const adminUrl = new URL(process.env.TEST_DATABASE_URL);
+      adminUrl.pathname = '/postgres';
 
-        adminSequelize = new Sequelize(adminUrl.toString(), { logging: false });
-        await adminSequelize.query(`drop database if exists "${isolatedDbName}";`);
-        await adminSequelize.query(`create database "${isolatedDbName}";`);
+      adminSequelize = new Sequelize(adminUrl.toString(), { logging: false });
+      await adminSequelize.query(`drop database if exists "${isolatedDbName}" with (force);`);
+      await adminSequelize.query(`create database "${isolatedDbName}";`);
 
-        const targetUrl = new URL(process.env.TEST_DATABASE_URL);
-        targetUrl.pathname = `/${isolatedDbName}`;
-        sequelize = new Sequelize(targetUrl.toString(), { logging: false });
-      } catch {
-        sequelize = new Sequelize(process.env.TEST_DATABASE_URL, { logging: false });
-      }
+      const targetUrl = new URL(process.env.TEST_DATABASE_URL);
+      targetUrl.pathname = `/${isolatedDbName}`;
+      sequelize = new Sequelize(targetUrl.toString(), { logging: false });
     } else {
       container = await new PostgreSqlContainer('postgres:17-alpine')
         .withDatabase('qatu_test')
