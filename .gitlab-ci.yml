@@ -127,8 +127,7 @@ sonarqube-check:
   # Scanner image does not run the Node install from the root before_script
   before_script:
     - 'true'
-  # First scan may fail the gate, image jobs must still run
-  allow_failure: true
+  allow_failure: false
   needs:
     - job: coverage
       artifacts: true
@@ -138,8 +137,8 @@ sonarqube-check:
       -Dsonar.projectKey=qatu-api
       -Dsonar.sources=src
       -Dsonar.tests=src
-      -Dsonar.test.inclusions=**/*.test.js,**/__tests__/**
-      -Dsonar.exclusions=**/*.test.js,**/__tests__/**,src/infrastructure/persistence/migrations/**,src/infrastructure/persistence/seeders/**
+      -Dsonar.test.inclusions=**/*.test.js,**/*.spec.js,**/__tests__/**
+      -Dsonar.exclusions=**/*.test.js,**/*.spec.js,**/__tests__/**,src/infrastructure/persistence/migrations/**,src/infrastructure/persistence/seeders/**
       -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
       -Dsonar.host.url=$SONAR_HOST_URL
       -Dsonar.token=$SONAR_TOKEN
@@ -155,8 +154,7 @@ sonarqube-quality-gate:
   # Scanner image does not run the Node install from the root before_script
   before_script:
     - 'true'
-  # First scan may fail the gate, image jobs must still run
-  allow_failure: true
+  allow_failure: false
   needs:
     - job: sonarqube-check
       artifacts: false
@@ -168,8 +166,8 @@ sonarqube-quality-gate:
       -Dsonar.projectKey=qatu-api
       -Dsonar.sources=src
       -Dsonar.tests=src
-      -Dsonar.test.inclusions=**/*.test.js,**/__tests__/**
-      -Dsonar.exclusions=**/*.test.js,**/__tests__/**,src/infrastructure/persistence/migrations/**,src/infrastructure/persistence/seeders/**
+      -Dsonar.test.inclusions=**/*.test.js,**/*.spec.js,**/__tests__/**
+      -Dsonar.exclusions=**/*.test.js,**/*.spec.js,**/__tests__/**,src/infrastructure/persistence/migrations/**,src/infrastructure/persistence/seeders/**
       -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
       -Dsonar.host.url=$SONAR_HOST_URL
       -Dsonar.token=$SONAR_TOKEN
