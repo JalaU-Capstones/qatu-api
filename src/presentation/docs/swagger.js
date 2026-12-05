@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ function loadBundle() {
     return load(fs.readFileSync(bundlePath, 'utf8'));
   }
   try {
-    execSync('npx @redocly/cli bundle qatu@v1 -o dist/openapi.bundle.yaml', {
+    execFileSync('npx', ['@redocly/cli', 'bundle', 'qatu@v1', '-o', 'dist/openapi.bundle.yaml'], {
       cwd: path.resolve(__dirname, '../../../'),
       stdio: 'ignore',
     });
@@ -47,7 +47,7 @@ export function registerApiDocs(app) {
     ],
     swaggerOptions: {
       url: '/api-docs/openapi.json',
-      persistAuthorization: true,
+      persistAuthorization: false,
       displayRequestDuration: true,
       filter: true,
       tryItOutEnabled: true,

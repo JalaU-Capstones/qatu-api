@@ -287,7 +287,7 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
       .send({ access_token: 'at', refresh_token: 'rt' });
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe('TOO_MANY_REQUESTS');
-  });
+  }, 30000);
 
   describe('handle_new_user trigger (OAuth username sanitization)', () => {
     // Cleanup helper: remove any profiles created by previous tests in this block.

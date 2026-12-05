@@ -128,6 +128,17 @@ describe('SupabaseAuthService', () => {
       ).rejects.toThrow('Failed to create user in Supabase: Database connection failed');
     });
 
+    it('should report an invalid successful admin response without a user', async () => {
+      mockClient.auth.admin.createUser.mockResolvedValue({
+        data: {},
+        error: null,
+      });
+
+      await expect(
+        authService.registerUser({ email: 'test@example.com', password: 'Password123!' })
+      ).rejects.toThrow('Failed to create user in Supabase: no user returned');
+    });
+
     it('should register user via signUp and signInWithPassword when admin API is not present', async () => {
       const clientWithOnlySignUp = {
         auth: {
@@ -202,6 +213,20 @@ describe('SupabaseAuthService', () => {
           password: 'Password123!',
         })
       ).rejects.toThrow('Failed to sign up in Supabase: Network error');
+    });
+
+    it('should report an invalid successful signUp response without a user', async () => {
+      const clientWithOnlySignUp = {
+        auth: {
+          signUp: vi.fn().mockResolvedValue({ data: {}, error: null }),
+          signInWithPassword: vi.fn(),
+        },
+      };
+      const service = new SupabaseAuthService({ client: clientWithOnlySignUp });
+
+      await expect(
+        service.registerUser({ email: 'test@example.com', password: 'Password123!' })
+      ).rejects.toThrow('Failed to sign up in Supabase: no user returned');
     });
   });
 

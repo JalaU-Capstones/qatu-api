@@ -34,6 +34,16 @@ describe('Environment & Supabase Configuration', () => {
     ]);
   });
 
+  it('requires configured Supabase and database credentials in production', () => {
+    expect(() => createEnvConfig({ NODE_ENV: 'production' })).toThrow(
+      'Missing required production environment variables: DATABASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY'
+    );
+  });
+
+  it('does not fall back to a hard-coded JWT secret', () => {
+    expect(createEnvConfig({}).JWT_SECRET).toBe('');
+  });
+
   it('should fallback to default PORT if invalid number provided', () => {
     const config = createEnvConfig({ PORT: 'not-a-number' });
     expect(config.PORT).toBe(3000);

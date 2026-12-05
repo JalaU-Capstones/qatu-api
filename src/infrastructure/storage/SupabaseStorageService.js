@@ -106,43 +106,20 @@ export class SupabaseStorageService extends IStorageService {
     size,
     accessToken,
   } = {}) {
-    if (!accessToken) {
-      const err = new Error('accessToken is required for avatar upload');
-      err.code = 'VALIDATION_ERROR';
-      err.statusCode = 400;
-      throw err;
-    }
-
-    if (!userId || !Buffer.isBuffer(buffer) || buffer.length === 0) {
-      const err = new Error('userId and a non-empty buffer are required');
-      err.code = 'VALIDATION_ERROR';
-      err.statusCode = 400;
-      throw err;
-    }
-
-    const byteSize = typeof size === 'number' ? size : buffer.length;
-    if (byteSize > MAX_AVATAR_SIZE_BYTES || buffer.length > MAX_AVATAR_SIZE_BYTES) {
-      const err = new Error('The image exceeds the maximum size of 2 MB.');
-      err.code = 'FILE_TOO_LARGE';
-      err.statusCode = 422;
-      throw err;
-    }
-
-    const normalizedMime = typeof mimeType === 'string' ? mimeType.trim().toLowerCase() : '';
-    // eslint-disable-next-line security/detect-object-injection
-    const mappedExt = ALLOWED_AVATAR_MIME_TYPES[normalizedMime];
-    const rawExt = (extension || mappedExt || '').replace(/^\./, '').toLowerCase();
-
-    if (
-      !mappedExt ||
-      !ALLOWED_EXTENSIONS.has(rawExt) ||
-      !this._hasValidOriginalName(originalName)
-    ) {
-      const err = new Error('Only JPEG, PNG, and WebP images are accepted.');
-      err.code = 'INVALID_FILE_FORMAT';
-      err.statusCode = 422;
-      throw err;
-    }
+    const { normalizedMime, mappedExt } = this.#validateImageUpload({
+      ownerId: userId,
+      ownerLabel: 'userId',
+      buffer,
+      mimeType,
+      extension,
+      originalName,
+      size,
+      accessToken,
+      mimeTypes: ALLOWED_AVATAR_MIME_TYPES,
+      maxBytes: MAX_AVATAR_SIZE_BYTES,
+      maxSizeMessage: 'The image exceeds the maximum size of 2 MB.',
+      accessTokenMessage: 'accessToken is required for avatar upload',
+    });
 
     const cleanExt = mappedExt;
     const fileUuid = this.uuidGenerator();
@@ -191,43 +168,20 @@ export class SupabaseStorageService extends IStorageService {
     size,
     accessToken,
   } = {}) {
-    if (!accessToken) {
-      const err = new Error('accessToken is required for product image upload');
-      err.code = 'VALIDATION_ERROR';
-      err.statusCode = 400;
-      throw err;
-    }
-
-    if (!productId || !Buffer.isBuffer(buffer) || buffer.length === 0) {
-      const err = new Error('productId and a non-empty buffer are required');
-      err.code = 'VALIDATION_ERROR';
-      err.statusCode = 400;
-      throw err;
-    }
-
-    const byteSize = typeof size === 'number' ? size : buffer.length;
-    if (byteSize > MAX_PRODUCT_IMAGE_SIZE_BYTES || buffer.length > MAX_PRODUCT_IMAGE_SIZE_BYTES) {
-      const err = new Error('The image exceeds the maximum size of 5 MB.');
-      err.code = 'FILE_TOO_LARGE';
-      err.statusCode = 422;
-      throw err;
-    }
-
-    const normalizedMime = typeof mimeType === 'string' ? mimeType.trim().toLowerCase() : '';
-    // eslint-disable-next-line security/detect-object-injection
-    const mappedExt = ALLOWED_PRODUCT_IMAGE_MIME_TYPES[normalizedMime];
-    const rawExt = (extension || mappedExt || '').replace(/^\./, '').toLowerCase();
-
-    if (
-      !mappedExt ||
-      !ALLOWED_EXTENSIONS.has(rawExt) ||
-      !this._hasValidOriginalName(originalName)
-    ) {
-      const err = new Error('Only JPEG, PNG, and WebP images are accepted.');
-      err.code = 'INVALID_FILE_FORMAT';
-      err.statusCode = 422;
-      throw err;
-    }
+    const { normalizedMime, mappedExt } = this.#validateImageUpload({
+      ownerId: productId,
+      ownerLabel: 'productId',
+      buffer,
+      mimeType,
+      extension,
+      originalName,
+      size,
+      accessToken,
+      mimeTypes: ALLOWED_PRODUCT_IMAGE_MIME_TYPES,
+      maxBytes: MAX_PRODUCT_IMAGE_SIZE_BYTES,
+      maxSizeMessage: 'The image exceeds the maximum size of 5 MB.',
+      accessTokenMessage: 'accessToken is required for product image upload',
+    });
 
     const bucket = DEFAULT_PRODUCT_IMAGES_BUCKET;
     const fileUuid = this.uuidGenerator();
@@ -291,17 +245,89 @@ export class SupabaseStorageService extends IStorageService {
 
   async _uploadToStorage({ client, bucket, objectKey, buffer, contentType, upsert, uploadType }) {
     const targetClient = client || this.client;
-    if (targetClient?.storage && typeof targetClient.storage.from === 'function') {
-      const bucketClient = targetClient.storage.from(bucket);
-      const { error } = await bucketClient.upload(objectKey, buffer, { contentType, upsert });
-
-      if (error) {
-        const err = new Error(`Failed to upload ${uploadType} to storage: ${error.message}`);
-        err.code = 'STORAGE_UPLOAD_ERROR';
-        err.statusCode = 500;
-        throw err;
-      }
+    const storage = targetClient?.storage;
+    if (typeof storage?.from !== 'function') {
+      const err = new Error(
+        `Failed to upload ${uploadType} to storage: storage client is unavailable`
+      );
+      err.code = 'STORAGE_UPLOAD_ERROR';
+      err.statusCode = 500;
+      throw err;
     }
+
+    const bucketClient = storage.from(bucket);
+    if (typeof bucketClient?.upload !== 'function') {
+      const err = new Error(
+        `Failed to upload ${uploadType} to storage: storage client is unavailable`
+      );
+      err.code = 'STORAGE_UPLOAD_ERROR';
+      err.statusCode = 500;
+      throw err;
+    }
+
+    const { error } = await bucketClient.upload(objectKey, buffer, { contentType, upsert });
+    if (error) {
+      const err = new Error(`Failed to upload ${uploadType} to storage: ${error.message}`);
+      err.code = 'STORAGE_UPLOAD_ERROR';
+      err.statusCode = 500;
+      throw err;
+    }
+  }
+
+  #validateImageUpload({
+    ownerId,
+    ownerLabel,
+    buffer,
+    mimeType,
+    extension,
+    originalName,
+    size,
+    accessToken,
+    mimeTypes,
+    maxBytes,
+    maxSizeMessage,
+    accessTokenMessage,
+  }) {
+    if (!accessToken) {
+      const err = new Error(accessTokenMessage);
+      err.code = 'VALIDATION_ERROR';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (!ownerId || !Buffer.isBuffer(buffer) || buffer.length === 0) {
+      const err = new Error(`${ownerLabel} and a non-empty buffer are required`);
+      err.code = 'VALIDATION_ERROR';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const byteSize = typeof size === 'number' ? size : buffer.length;
+    if (byteSize > maxBytes || buffer.length > maxBytes) {
+      const err = new Error(maxSizeMessage);
+      err.code = 'FILE_TOO_LARGE';
+      err.statusCode = 422;
+      throw err;
+    }
+
+    const normalizedMime = typeof mimeType === 'string' ? mimeType.trim().toLowerCase() : '';
+    const mappedExt = Object.hasOwn(mimeTypes, normalizedMime)
+      ? Reflect.get(mimeTypes, normalizedMime)
+      : undefined;
+    const rawExt = (extension || mappedExt || '').replace(/^\./, '').toLowerCase();
+
+    if (
+      !mappedExt ||
+      !ALLOWED_EXTENSIONS.has(rawExt) ||
+      !this._hasValidOriginalName(originalName)
+    ) {
+      const err = new Error('Only JPEG, PNG, and WebP images are accepted.');
+      err.code = 'INVALID_FILE_FORMAT';
+      err.statusCode = 422;
+      throw err;
+    }
+
+    return { normalizedMime, mappedExt };
   }
 
   /**

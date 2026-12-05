@@ -19,7 +19,7 @@ export function errorHandler(err, req, res, next) {
     code: err.code,
     statusCode: err.statusCode,
     stack: err.stack,
-    path: req.originalUrl,
+    path: req.path || req.originalUrl?.split('?')[0] || '',
     method: req.method,
     userId: req.user?.id || null,
   });

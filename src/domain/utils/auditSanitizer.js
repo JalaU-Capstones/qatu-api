@@ -83,21 +83,19 @@ export function sanitizeAuditData(value) {
     return value.map((item) => sanitizeAuditData(item));
   }
 
-  const sanitized = {};
+  const sanitizedEntries = [];
   for (const [key, val] of Object.entries(value)) {
     if (isOmittedSystemKey(key)) {
       continue;
     }
     if (isSensitiveKey(key)) {
-      // eslint-disable-next-line security/detect-object-injection
-      sanitized[key] = '[REDACTED]';
+      sanitizedEntries.push([key, '[REDACTED]']);
     } else {
-      // eslint-disable-next-line security/detect-object-injection
-      sanitized[key] = sanitizeAuditData(val);
+      sanitizedEntries.push([key, sanitizeAuditData(val)]);
     }
   }
 
-  return sanitized;
+  return Object.fromEntries(sanitizedEntries);
 }
 
 /**

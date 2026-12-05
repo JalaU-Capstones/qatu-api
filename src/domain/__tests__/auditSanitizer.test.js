@@ -103,6 +103,16 @@ describe('auditSanitizer', () => {
         { name: 'safe' },
       ]);
     });
+
+    it('preserves __proto__ as data without changing the sanitized object prototype', () => {
+      const input = JSON.parse('{"__proto__":{"polluted":true},"constructor":{"name":"safe"}}');
+      const result = sanitizeAuditData(input);
+
+      expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+      expect(Object.hasOwn(result, '__proto__')).toBe(true);
+      expect(result.__proto__).toEqual({ polluted: true });
+      expect({}.polluted).toBeUndefined();
+    });
   });
 
   describe('isAuditableEvent', () => {

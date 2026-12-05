@@ -3,13 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   existsSync: vi.fn(),
   readFileSync: vi.fn(),
-  execSync: vi.fn(),
+  execFileSync: vi.fn(),
   load: vi.fn(),
   swaggerUiSetup: vi.fn(),
   swaggerUiServe: vi.fn(),
 }));
 
-vi.mock('node:child_process', () => ({ execSync: mocks.execSync }));
+vi.mock('node:child_process', () => ({ execFileSync: mocks.execFileSync }));
 vi.mock('node:fs', () => ({
   default: { existsSync: mocks.existsSync, readFileSync: mocks.readFileSync },
 }));
@@ -27,7 +27,7 @@ describe('registerApiDocs', () => {
     vi.resetModules();
     mocks.existsSync.mockReset();
     mocks.readFileSync.mockReset();
-    mocks.execSync.mockReset();
+    mocks.execFileSync.mockReset();
     mocks.load.mockReset();
     mocks.swaggerUiSetup.mockReset();
     mocks.swaggerUiServe.mockReset();
@@ -52,14 +52,14 @@ describe('registerApiDocs', () => {
   it('does nothing when no spec can be loaded', () => {
     vi.stubEnv('NODE_ENV', 'test');
     mocks.existsSync.mockReturnValue(false);
-    mocks.execSync.mockImplementation(() => {
+    mocks.execFileSync.mockImplementation(() => {
       throw new Error('cli missing');
     });
     const app = { get: vi.fn(), use: vi.fn() };
 
     registerApiDocs(app);
 
-    expect(mocks.execSync).toHaveBeenCalled();
+    expect(mocks.execFileSync).toHaveBeenCalled();
     expect(app.get).not.toHaveBeenCalled();
   });
 
@@ -73,8 +73,14 @@ describe('registerApiDocs', () => {
 
     registerApiDocs(app);
 
+    expect(mocks.swaggerUiSetup).toHaveBeenCalledWith(
+      null,
+      expect.objectContaining({
+        swaggerOptions: expect.objectContaining({ persistAuthorization: false }),
+      })
+    );
     expect(mocks.readFileSync).toHaveBeenCalled();
-    expect(mocks.execSync).not.toHaveBeenCalled();
+    expect(mocks.execFileSync).not.toHaveBeenCalled();
     expect(app.get).toHaveBeenCalledWith('/api-docs/openapi.json', expect.any(Function));
     expect(app.use).toHaveBeenCalledWith(
       '/api-docs',
@@ -108,8 +114,9 @@ describe('registerApiDocs', () => {
 
     registerApiDocs(app);
 
-    expect(mocks.execSync).toHaveBeenCalledWith(
-      'npx @redocly/cli bundle qatu@v1 -o dist/openapi.bundle.yaml',
+    expect(mocks.execFileSync).toHaveBeenCalledWith(
+      'npx',
+      ['@redocly/cli', 'bundle', 'qatu@v1', '-o', 'dist/openapi.bundle.yaml'],
       expect.objectContaining({ stdio: 'ignore' })
     );
     expect(app.get).toHaveBeenCalled();

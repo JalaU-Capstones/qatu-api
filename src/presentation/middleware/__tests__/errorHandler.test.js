@@ -12,6 +12,22 @@ describe('errorHandler Middleware', () => {
   const mockNext = vi.fn();
   const mockReq = {};
 
+  it('omits query parameters from the error log path', () => {
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const req = { originalUrl: '/v1/auth?access_token=secret' };
+
+    try {
+      errorHandler(new Error('Failure'), req, createMockRes(), mockNext);
+
+      expect(logSpy).toHaveBeenCalledWith(
+        '[errorHandler]',
+        expect.objectContaining({ path: '/v1/auth' })
+      );
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
   it('preserves EMAIL_ALREADY_EXISTS when it carries a 409 status code', () => {
     const res = createMockRes();
     const err = new Error('Email already registered');

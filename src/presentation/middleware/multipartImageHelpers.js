@@ -80,3 +80,78 @@ export function parseMultipartImagePart(rawBuffer, boundary) {
 
   return null;
 }
+
+/**
+ * Creates a bounded middleware for extracting an image from a multipart stream.
+ *
+ * @param {Object} options
+ * @param {number} options.maxBytes
+ * @param {string} options.maxSizeMessage
+ * @param {string} options.missingFileMessage
+ * @param {(file: Object) => Object} [options.shapeFile]
+ * @returns {import('express').RequestHandler}
+ */
+export function createMultipartImageMiddleware({
+  maxBytes,
+  maxSizeMessage,
+  missingFileMessage,
+  shapeFile = (file) => file,
+}) {
+  return function multipartImageMiddleware(req, res, next) {
+    if (req.file) {
+      return next();
+    }
+
+    const contentType = req.headers?.['content-type'] || '';
+    const boundary = extractMultipartBoundary(contentType);
+
+    if (!boundary) {
+      const err = new Error('Content-Type must be multipart/form-data');
+      err.code = 'VALIDATION_ERROR';
+      err.statusCode = 400;
+      return next(err);
+    }
+
+    const chunks = [];
+    let totalBytes = 0;
+    let aborted = false;
+
+    req.on('data', (chunk) => {
+      if (aborted) return;
+      const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buffer.length;
+
+      if (totalBytes > maxBytes) {
+        aborted = true;
+        const err = new Error(maxSizeMessage);
+        err.code = 'FILE_TOO_LARGE';
+        err.statusCode = 422;
+        return next(err);
+      }
+
+      chunks.push(buffer);
+    });
+
+    req.on('error', (err) => {
+      if (aborted) return;
+      aborted = true;
+      return next(err);
+    });
+
+    req.on('end', () => {
+      if (aborted) return;
+
+      const rawBuffer = Buffer.concat(chunks);
+      const parsedFile = parseMultipartImagePart(rawBuffer, boundary);
+      if (!parsedFile || parsedFile.size === 0) {
+        const err = new Error(missingFileMessage);
+        err.code = 'VALIDATION_ERROR';
+        err.statusCode = 400;
+        return next(err);
+      }
+
+      req.file = shapeFile(parsedFile);
+      return next();
+    });
+  };
+}

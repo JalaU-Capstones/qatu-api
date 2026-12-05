@@ -154,8 +154,6 @@ export class ExchangeOAuthTokenUseCase {
     logger.error(
       {
         authUserId: user.id,
-        email: user.email,
-        raw_user_metadata: user.user_metadata,
       },
       '[oauth] profile not found after retries (trigger did not fire); attempting fallback creation'
     );
@@ -164,7 +162,7 @@ export class ExchangeOAuthTokenUseCase {
       return await this.createFallbackProfile(user);
     } catch (cause) {
       logger.error(
-        { authUserId: user.id, email: user.email, err: cause?.message },
+        { authUserId: user.id, err: cause?.message },
         '[oauth] fallback profile creation failed'
       );
       return null;
