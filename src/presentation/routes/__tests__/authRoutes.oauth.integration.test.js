@@ -175,17 +175,22 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
   }, 60000);
 
   afterAll(async () => {
-    await sequelize?.close();
-    if (adminSequelize && isolatedDbName) {
+    try {
+      await sequelize?.close();
+    } finally {
       try {
-        await adminSequelize.query(`drop database if exists "${isolatedDbName}";`);
-        await adminSequelize.close();
-      } catch {
-        // Ignore cleanup error
+        if (adminSequelize && isolatedDbName) {
+          await adminSequelize.query(`drop database if exists "${isolatedDbName}" with (force);`);
+        }
+      } finally {
+        try {
+          await adminSequelize?.close();
+        } finally {
+          await container?.stop();
+        }
       }
     }
-    await container?.stop();
-  });
+  }, 60000);
 
   beforeEach(async () => {
     authServiceMock.exchangeOAuthToken.mockReset();
