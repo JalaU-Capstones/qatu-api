@@ -10,6 +10,7 @@ stages:
   - push-image
 
 variables:
+  GIT_DEPTH: '0'
   PNPM_CACHE_FOLDER: '$CI_PROJECT_DIR/.pnpm-store'
   DOCKER_DRIVER: overlay2
 

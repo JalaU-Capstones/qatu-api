@@ -1,3 +1,7 @@
+const CLOSING_MARKER = Buffer.from('--');
+const CRLF_MARKER = Buffer.from('\r\n');
+const HEADER_END_MARKER = Buffer.from('\r\n\r\n');
+
 /**
  * Extracts boundary parameter from a multipart/form-data Content-Type header.
  *
@@ -12,8 +16,57 @@ export function extractMultipartBoundary(contentType) {
     return null;
   }
 
-  const match = contentType.match(/boundary=(?:"([^"]+)"|([^;\s]+))/i);
+  const match = /boundary=(?:"([^"]+)"|([^;\s]+))/i.exec(contentType);
   return match ? match[1] || match[2] : null;
+}
+
+function getNextMultipartPart(rawBuffer, delimiter, searchStart) {
+  const partStart = rawBuffer.indexOf(delimiter, searchStart);
+  if (partStart === -1) return null;
+
+  const afterDelimiter = partStart + delimiter.length;
+  if (rawBuffer.subarray(afterDelimiter, afterDelimiter + 2).equals(CLOSING_MARKER)) {
+    return null;
+  }
+
+  const nextDelimiter = rawBuffer.indexOf(delimiter, afterDelimiter);
+  if (nextDelimiter === -1) return null;
+
+  let contentStart = afterDelimiter;
+  if (rawBuffer.subarray(contentStart, contentStart + 2).equals(CRLF_MARKER)) {
+    contentStart += 2;
+  }
+
+  let partEnd = nextDelimiter;
+  if (partEnd >= 2 && rawBuffer.subarray(partEnd - 2, partEnd).equals(CRLF_MARKER)) {
+    partEnd -= 2;
+  }
+
+  return {
+    buffer: rawBuffer.subarray(contentStart, partEnd),
+    nextSearchStart: nextDelimiter,
+  };
+}
+
+function extractImagePart(partBuffer) {
+  const headerEnd = partBuffer.indexOf(HEADER_END_MARKER);
+  if (headerEnd === -1) return null;
+
+  const rawHeaders = partBuffer.subarray(0, headerEnd).toString('utf8');
+  const nameMatch = /name="([^"]+)"/i.exec(rawHeaders);
+  if (!nameMatch || nameMatch[1] !== 'image') return null;
+
+  const filenameMatch = /filename="([^"]*)"/i.exec(rawHeaders);
+  const contentTypeMatch = /Content-Type:\s*([^\r\n;]+)/i.exec(rawHeaders);
+  const bodyBuffer = partBuffer.subarray(headerEnd + HEADER_END_MARKER.length);
+
+  return {
+    fieldName: nameMatch[1],
+    originalName: filenameMatch ? filenameMatch[1] : '',
+    mimeType: contentTypeMatch ? contentTypeMatch[1].trim().toLowerCase() : '',
+    buffer: Buffer.from(bodyBuffer),
+    size: bodyBuffer.length,
+  };
 }
 
 /**
@@ -25,57 +78,14 @@ export function extractMultipartBoundary(contentType) {
  */
 export function parseMultipartImagePart(rawBuffer, boundary) {
   const delimiter = Buffer.from(`--${boundary}`);
-  const closingMarker = Buffer.from('--');
-  const crlfMarker = Buffer.from('\r\n');
-  const headerEndMarker = Buffer.from('\r\n\r\n');
-
   let searchStart = 0;
   while (searchStart < rawBuffer.length) {
-    const partStart = rawBuffer.indexOf(delimiter, searchStart);
-    if (partStart === -1) break;
+    const part = getNextMultipartPart(rawBuffer, delimiter, searchStart);
+    if (!part) return null;
 
-    const afterDelimiter = partStart + delimiter.length;
-    if (rawBuffer.subarray(afterDelimiter, afterDelimiter + 2).equals(closingMarker)) {
-      break;
-    }
-
-    const nextDelimiter = rawBuffer.indexOf(delimiter, afterDelimiter);
-    if (nextDelimiter === -1) break;
-
-    let contentStart = afterDelimiter;
-    if (rawBuffer.subarray(contentStart, contentStart + 2).equals(crlfMarker)) {
-      contentStart += 2;
-    }
-
-    let partEnd = nextDelimiter;
-    if (partEnd >= 2 && rawBuffer.subarray(partEnd - 2, partEnd).equals(crlfMarker)) {
-      partEnd -= 2;
-    }
-
-    const partBuffer = rawBuffer.subarray(contentStart, partEnd);
-    const headerEnd = partBuffer.indexOf(headerEndMarker);
-
-    if (headerEnd !== -1) {
-      const rawHeaders = partBuffer.subarray(0, headerEnd).toString('utf8');
-      const bodyBuffer = partBuffer.subarray(headerEnd + headerEndMarker.length);
-
-      const nameMatch = rawHeaders.match(/name="([^"]+)"/i);
-      const filenameMatch = rawHeaders.match(/filename="([^"]*)"/i);
-      const contentTypeMatch = rawHeaders.match(/Content-Type:\s*([^\r\n;]+)/i);
-
-      const fieldName = nameMatch ? nameMatch[1] : '';
-      if (fieldName === 'image') {
-        return {
-          fieldName,
-          originalName: filenameMatch ? filenameMatch[1] : '',
-          mimeType: contentTypeMatch ? contentTypeMatch[1].trim().toLowerCase() : '',
-          buffer: Buffer.from(bodyBuffer),
-          size: bodyBuffer.length,
-        };
-      }
-    }
-
-    searchStart = nextDelimiter;
+    searchStart = part.nextSearchStart;
+    const imagePart = extractImagePart(part.buffer);
+    if (imagePart) return imagePart;
   }
 
   return null;
