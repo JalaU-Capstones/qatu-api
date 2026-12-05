@@ -23,12 +23,12 @@ export class CreateProductRequestDTO {
       typeof input.description === 'string'
         ? input.description.trim()
         : (input.description ?? null);
-    this.price = input.price != null && input.price !== '' ? Number(input.price) : 0;
+    this.price = input.price != null ? Number(input.price) : 0;
     this.currency =
       typeof input.currency === 'string' && input.currency.trim() !== ''
         ? input.currency.trim().toUpperCase()
         : 'USD';
-    this.stock = input.stock != null && input.stock !== '' ? Number(input.stock) : 0;
+    this.stock = input.stock != null ? Number(input.stock) : 0;
     this.categoryId =
       typeof rawCategoryId === 'string' ? rawCategoryId.trim() : (rawCategoryId ?? '');
     this.attributes =
