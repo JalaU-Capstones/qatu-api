@@ -24,7 +24,7 @@ export function slugify(text) {
   let slug = normalized
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '');
+    .replace(/^(?:-+)|(?:-+)$/g, '');
 
   if (!slug) {
     return 'product';

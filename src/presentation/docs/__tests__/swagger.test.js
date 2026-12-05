@@ -115,8 +115,14 @@ describe('registerApiDocs', () => {
     registerApiDocs(app);
 
     expect(mocks.execFileSync).toHaveBeenCalledWith(
-      'npx',
-      ['@redocly/cli', 'bundle', 'qatu@v1', '-o', 'dist/openapi.bundle.yaml'],
+      process.execPath,
+      [
+        expect.stringMatching(/node_modules[\\/]+@redocly[\\/]+cli[\\/]+bin[\\/]+cli\.js$/),
+        'bundle',
+        'qatu@v1',
+        '-o',
+        'dist/openapi.bundle.yaml',
+      ],
       expect.objectContaining({ stdio: 'ignore' })
     );
     expect(app.get).toHaveBeenCalled();

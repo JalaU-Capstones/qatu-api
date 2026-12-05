@@ -8,17 +8,20 @@ import swaggerUi from 'swagger-ui-express';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const bundlePath = path.resolve(__dirname, '../../../dist/openapi.bundle.yaml');
+const projectRoot = path.resolve(__dirname, '../../../');
+const bundlePath = path.resolve(projectRoot, 'dist/openapi.bundle.yaml');
+const redoclyCliPath = path.resolve(projectRoot, 'node_modules/@redocly/cli/bin/cli.js');
 
 function loadBundle() {
   if (fs.existsSync(bundlePath)) {
     return load(fs.readFileSync(bundlePath, 'utf8'));
   }
   try {
-    execFileSync('npx', ['@redocly/cli', 'bundle', 'qatu@v1', '-o', 'dist/openapi.bundle.yaml'], {
-      cwd: path.resolve(__dirname, '../../../'),
-      stdio: 'ignore',
-    });
+    execFileSync(
+      process.execPath,
+      [redoclyCliPath, 'bundle', 'qatu@v1', '-o', 'dist/openapi.bundle.yaml'],
+      { cwd: projectRoot, stdio: 'ignore' }
+    );
     if (fs.existsSync(bundlePath)) {
       return load(fs.readFileSync(bundlePath, 'utf8'));
     }

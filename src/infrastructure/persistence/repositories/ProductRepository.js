@@ -534,13 +534,13 @@ export class ProductRepository extends IProductRepository {
     }
 
     const minPrice = filters?.minPrice ?? filters?.min_price;
-    if (minPrice !== undefined && minPrice !== null && minPrice !== '') {
+    if (minPrice != null && minPrice !== '') {
       whereClauses.push('p.price >= :minPrice');
       replacements.minPrice = Number(minPrice);
     }
 
     const maxPrice = filters?.maxPrice ?? filters?.max_price;
-    if (maxPrice !== undefined && maxPrice !== null && maxPrice !== '') {
+    if (maxPrice != null && maxPrice !== '') {
       whereClauses.push('p.price <= :maxPrice');
       replacements.maxPrice = Number(maxPrice);
     }
