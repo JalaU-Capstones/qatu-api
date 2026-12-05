@@ -71,7 +71,7 @@ function resolveSupabaseConfig(source, isProduction) {
   return {
     SUPABASE_URL: supabaseUrl,
     SUPABASE_ANON_KEY: source.SUPABASE_ANON_KEY || '',
-    SUPABASE_SERVICE_ROLE_KEY: source.SUPABASE_SERVICE_ROLE_KEY || source.SUPABASE_ANON_KEY || '',
+    SUPABASE_SERVICE_ROLE_KEY: source.SUPABASE_SERVICE_ROLE_KEY || '',
     SUPABASE_STORAGE_PUBLIC_URL: supabaseStoragePublicUrl,
     SUPABASE_STORAGE_URL: supabaseStoragePublicUrl,
     SUPABASE_STORAGE_BUCKET: source.SUPABASE_STORAGE_BUCKET || 'avatars',

@@ -1,5 +1,48 @@
 import { resolveImageUrl } from '../utils/imageUrl.js';
 
+function normalizeOptionalText(value) {
+  return typeof value === 'string' ? value.trim() : value;
+}
+
+function normalizeNullableText(value) {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+function normalizeProfileUpdates(source) {
+  const updates = {};
+
+  if (source.full_name !== undefined || source.fullName !== undefined) {
+    updates.full_name = normalizeOptionalText(
+      source.full_name !== undefined ? source.full_name : source.fullName
+    );
+  }
+  if (source.bio !== undefined) updates.bio = normalizeNullableText(source.bio);
+  if (source.avatar_path !== undefined || source.avatarPath !== undefined) {
+    updates.avatar_path = normalizeNullableText(
+      source.avatar_path !== undefined ? source.avatar_path : source.avatarPath
+    );
+  }
+  if (source.locale !== undefined) updates.locale = normalizeOptionalText(source.locale);
+
+  return updates;
+}
+
+function resolveFileSource(params) {
+  return params.file && typeof params.file === 'object' ? params.file : params;
+}
+
+function normalizeMimeType(fileSource) {
+  if (typeof fileSource.mimeType === 'string') return fileSource.mimeType.trim().toLowerCase();
+  return typeof fileSource.mimetype === 'string' ? fileSource.mimetype.trim().toLowerCase() : '';
+}
+
+function normalizeOriginalName(fileSource) {
+  if (typeof fileSource.originalName === 'string') return fileSource.originalName.trim();
+  return typeof fileSource.originalname === 'string' ? fileSource.originalname.trim() : '';
+}
+
 export class GetProfileByIdRequestDTO {
   /**
    * @param {Object|string} params
@@ -41,36 +84,7 @@ export class UpdateProfileRequestDTO {
 
     const source = params.updates && typeof params.updates === 'object' ? params.updates : params;
 
-    this.updates = {};
-
-    if (source.full_name !== undefined || source.fullName !== undefined) {
-      const rawFullName = source.full_name !== undefined ? source.full_name : source.fullName;
-      this.updates.full_name = typeof rawFullName === 'string' ? rawFullName.trim() : rawFullName;
-    }
-
-    if (source.bio !== undefined) {
-      this.updates.bio =
-        typeof source.bio === 'string'
-          ? source.bio.trim() === ''
-            ? null
-            : source.bio.trim()
-          : source.bio;
-    }
-
-    if (source.avatar_path !== undefined || source.avatarPath !== undefined) {
-      const rawAvatar = source.avatar_path !== undefined ? source.avatar_path : source.avatarPath;
-      this.updates.avatar_path =
-        typeof rawAvatar === 'string'
-          ? rawAvatar.trim() === ''
-            ? null
-            : rawAvatar.trim()
-          : rawAvatar;
-    }
-
-    if (source.locale !== undefined) {
-      this.updates.locale =
-        typeof source.locale === 'string' ? source.locale.trim() : source.locale;
-    }
+    this.updates = normalizeProfileUpdates(source);
   }
 }
 
@@ -98,20 +112,10 @@ export class UploadAvatarRequestDTO {
       params.requestingUserId !== undefined ? params.requestingUserId : params.userId;
     this.requestingUserId = typeof rawRequestingId === 'string' ? rawRequestingId.trim() : '';
 
-    const fileSource = params.file && typeof params.file === 'object' ? params.file : params;
+    const fileSource = resolveFileSource(params);
     this.buffer = Buffer.isBuffer(fileSource.buffer) ? fileSource.buffer : null;
-    this.mimeType =
-      typeof fileSource.mimeType === 'string'
-        ? fileSource.mimeType.trim().toLowerCase()
-        : typeof fileSource.mimetype === 'string'
-          ? fileSource.mimetype.trim().toLowerCase()
-          : '';
-    this.originalName =
-      typeof fileSource.originalName === 'string'
-        ? fileSource.originalName.trim()
-        : typeof fileSource.originalname === 'string'
-          ? fileSource.originalname.trim()
-          : '';
+    this.mimeType = normalizeMimeType(fileSource);
+    this.originalName = normalizeOriginalName(fileSource);
     this.size =
       typeof fileSource.size === 'number' ? fileSource.size : this.buffer ? this.buffer.length : 0;
   }

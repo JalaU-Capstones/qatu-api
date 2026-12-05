@@ -4,6 +4,44 @@ const VALID_STATUSES = Object.freeze(['pending', 'confirmed', 'shipped', 'delive
 
 const VALID_CURRENCIES = Object.freeze(['USD', 'EUR', 'BOB', 'PEN', 'ARS', 'COP', 'MXN', 'BRL']);
 
+function preferDefined(primary, secondary) {
+  return primary !== undefined ? primary : secondary;
+}
+
+function preferNonNull(primary, secondary) {
+  return primary !== undefined && primary !== null ? primary : secondary;
+}
+
+function validateOrderIdentity(orderNumber, buyerId) {
+  if (!orderNumber || typeof orderNumber !== 'string') {
+    throw new TypeError('Order orderNumber is required');
+  }
+  if (!buyerId || typeof buyerId !== 'string') {
+    throw new TypeError('Order buyerId is required');
+  }
+}
+
+function validateOrderStatusAndCurrency(status, currency) {
+  if (!VALID_STATUSES.includes(status)) {
+    throw new RangeError(`Invalid order status: ${status}`);
+  }
+  if (!VALID_CURRENCIES.includes(currency)) {
+    throw new RangeError(`Invalid currency: ${currency}`);
+  }
+}
+
+function validateNonNegativeAmounts(subtotal, shippingCost, tax, total) {
+  if (subtotal < 0 || shippingCost < 0 || tax < 0 || total < 0) {
+    throw new RangeError('Financial amounts for Order cannot be negative');
+  }
+}
+
+function normalizeItems(items) {
+  return Array.isArray(items)
+    ? items.map((item) => (item instanceof OrderItem ? item : new OrderItem(item)))
+    : [];
+}
+
 /**
  * Order Domain Entity.
  * Represents a purchase order placed by a buyer on the marketplace.
@@ -74,45 +112,28 @@ export class Order {
     updated_at = null,
     items = [],
   } = {}) {
-    const resolvedOrderNumber = orderNumber !== undefined ? orderNumber : order_number;
-    const resolvedBuyerId = buyerId !== undefined ? buyerId : buyer_id;
-    const resolvedShippingCost = shippingCost !== undefined ? shippingCost : shipping_cost;
-    const resolvedShippingAddress =
-      shippingAddress !== undefined ? shippingAddress : shipping_address;
-    const resolvedCancellationReason =
-      cancellationReason !== undefined ? cancellationReason : cancellation_reason;
+    const resolvedOrderNumber = preferDefined(orderNumber, order_number);
+    const resolvedBuyerId = preferDefined(buyerId, buyer_id);
+    const resolvedShippingCost = preferDefined(shippingCost, shipping_cost);
+    const resolvedShippingAddress = preferDefined(shippingAddress, shipping_address);
+    const resolvedCancellationReason = preferDefined(cancellationReason, cancellation_reason);
 
-    if (!resolvedOrderNumber || typeof resolvedOrderNumber !== 'string') {
-      throw new TypeError('Order orderNumber is required');
-    }
-    if (!resolvedBuyerId || typeof resolvedBuyerId !== 'string') {
-      throw new TypeError('Order buyerId is required');
-    }
-    if (!VALID_STATUSES.includes(status)) {
-      throw new RangeError(`Invalid order status: ${status}`);
-    }
-    if (!VALID_CURRENCIES.includes(currency)) {
-      throw new RangeError(`Invalid currency: ${currency}`);
-    }
+    validateOrderIdentity(resolvedOrderNumber, resolvedBuyerId);
+    validateOrderStatusAndCurrency(status, currency);
 
     const numSubtotal = Number(subtotal);
     const numShippingCost = Number(resolvedShippingCost);
     const numTax = Number(tax);
     const numTotal = total !== undefined ? Number(total) : numSubtotal + numShippingCost + numTax;
 
-    if (numSubtotal < 0 || numShippingCost < 0 || numTax < 0 || numTotal < 0) {
-      throw new RangeError('Financial amounts for Order cannot be negative');
-    }
+    validateNonNegativeAmounts(numSubtotal, numShippingCost, numTax, numTotal);
 
-    const rawConfirmedAt =
-      confirmedAt !== undefined && confirmedAt !== null ? confirmedAt : confirmed_at;
-    const rawShippedAt = shippedAt !== undefined && shippedAt !== null ? shippedAt : shipped_at;
-    const rawDeliveredAt =
-      deliveredAt !== undefined && deliveredAt !== null ? deliveredAt : delivered_at;
-    const rawCancelledAt =
-      cancelledAt !== undefined && cancelledAt !== null ? cancelledAt : cancelled_at;
-    const rawCreatedAt = createdAt !== undefined && createdAt !== null ? createdAt : created_at;
-    const rawUpdatedAt = updatedAt !== undefined && updatedAt !== null ? updatedAt : updated_at;
+    const rawConfirmedAt = preferNonNull(confirmedAt, confirmed_at);
+    const rawShippedAt = preferNonNull(shippedAt, shipped_at);
+    const rawDeliveredAt = preferNonNull(deliveredAt, delivered_at);
+    const rawCancelledAt = preferNonNull(cancelledAt, cancelled_at);
+    const rawCreatedAt = preferNonNull(createdAt, created_at);
+    const rawUpdatedAt = preferNonNull(updatedAt, updated_at);
 
     this._id = id ?? null;
     this._orderNumber = resolvedOrderNumber.trim();
@@ -136,9 +157,7 @@ export class Order {
     this._createdAt = rawCreatedAt ? new Date(rawCreatedAt) : null;
     this._updatedAt = rawUpdatedAt ? new Date(rawUpdatedAt) : null;
 
-    this._items = Array.isArray(items)
-      ? items.map((item) => (item instanceof OrderItem ? item : new OrderItem(item)))
-      : [];
+    this._items = normalizeItems(items);
 
     Object.freeze(this);
   }

@@ -8,6 +8,47 @@ function createHttpError(statusCode, code, message) {
   return err;
 }
 
+function validateCategoryName(name) {
+  const trimmedName = typeof name === 'string' ? name.trim() : '';
+  if (trimmedName.length < 2 || trimmedName.length > 80) {
+    throw createHttpError(
+      400,
+      'VALIDATION_ERROR',
+      'Category name must be between 2 and 80 characters.'
+    );
+  }
+  return trimmedName;
+}
+
+async function resolveCategorySlug(repository, name, slug) {
+  if (slug) {
+    const resolvedSlug = slug.trim().toLowerCase();
+    if (await repository.findBySlug(resolvedSlug)) {
+      throw createHttpError(409, 'CONFLICT', 'A category with this slug already exists');
+    }
+    return resolvedSlug;
+  }
+
+  let baseSlug = slugify(name);
+  if (baseSlug.length < 2) baseSlug = `${baseSlug}-cat`;
+
+  let resolvedSlug = baseSlug;
+  let suffix = 2;
+  while (await repository.findBySlug(resolvedSlug)) {
+    const suffixString = `-${suffix}`;
+    resolvedSlug = `${baseSlug.slice(0, 100 - suffixString.length)}${suffixString}`;
+    suffix += 1;
+  }
+  return resolvedSlug;
+}
+
+async function validateParentCategory(repository, parentId) {
+  if (!parentId) return;
+  if (!(await repository.findById(parentId))) {
+    throw createHttpError(404, 'NOT_FOUND', 'Parent category not found');
+  }
+}
+
 export class CreateCategoryUseCase {
   /**
    * @param {Object} dependencies
@@ -21,47 +62,15 @@ export class CreateCategoryUseCase {
   }
 
   async execute({ name, slug, description = null, parent_id = null } = {}) {
-    const trimmedName = typeof name === 'string' ? name.trim() : '';
-    if (trimmedName.length < 2 || trimmedName.length > 80) {
-      throw createHttpError(
-        400,
-        'VALIDATION_ERROR',
-        'Category name must be between 2 and 80 characters.'
-      );
-    }
+    const trimmedName = validateCategoryName(name);
 
     const existingByName = await this.categoryRepository.findByName(trimmedName);
     if (existingByName) {
       throw createHttpError(409, 'CONFLICT', 'A category with this name already exists');
     }
 
-    let resolvedSlug;
-    if (slug) {
-      resolvedSlug = slug.trim().toLowerCase();
-      const existingBySlug = await this.categoryRepository.findBySlug(resolvedSlug);
-      if (existingBySlug) {
-        throw createHttpError(409, 'CONFLICT', 'A category with this slug already exists');
-      }
-    } else {
-      let baseSlug = slugify(trimmedName);
-      if (baseSlug.length < 2) {
-        baseSlug = `${baseSlug}-cat`;
-      }
-      resolvedSlug = baseSlug;
-      let suffix = 2;
-      while (await this.categoryRepository.findBySlug(resolvedSlug)) {
-        const suffixStr = `-${suffix}`;
-        resolvedSlug = `${baseSlug.slice(0, 100 - suffixStr.length)}${suffixStr}`;
-        suffix += 1;
-      }
-    }
-
-    if (parent_id) {
-      const parent = await this.categoryRepository.findById(parent_id);
-      if (!parent) {
-        throw createHttpError(404, 'NOT_FOUND', 'Parent category not found');
-      }
-    }
+    const resolvedSlug = await resolveCategorySlug(this.categoryRepository, trimmedName, slug);
+    await validateParentCategory(this.categoryRepository, parent_id);
 
     const created = await this.categoryRepository.create({
       name: trimmedName,

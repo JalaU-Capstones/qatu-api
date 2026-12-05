@@ -1,3 +1,22 @@
+function preferDefined(primary, secondary) {
+  return primary !== undefined ? primary : secondary;
+}
+
+function validateOrderItem(orderId, productName, quantity, unitPrice) {
+  if (!orderId || typeof orderId !== 'string') {
+    throw new TypeError('OrderItem orderId is required');
+  }
+  if (!productName || typeof productName !== 'string') {
+    throw new TypeError('OrderItem productName is required');
+  }
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    throw new RangeError('OrderItem quantity must be a positive integer');
+  }
+  if (typeof unitPrice !== 'number' || unitPrice < 0) {
+    throw new RangeError('OrderItem unitPrice must be a non-negative number');
+  }
+}
+
 /**
  * OrderItem Domain Entity.
  * Represents an individual item within a purchase order.
@@ -36,24 +55,13 @@ export class OrderItem {
     createdAt = null,
     created_at = null,
   } = {}) {
-    const resolvedOrderId = orderId !== undefined ? orderId : order_id;
-    const resolvedProductName = productName !== undefined ? productName : product_name;
-    const resolvedUnitPrice = unitPrice !== undefined ? unitPrice : unit_price;
+    const resolvedOrderId = preferDefined(orderId, order_id);
+    const resolvedProductName = preferDefined(productName, product_name);
+    const resolvedUnitPrice = preferDefined(unitPrice, unit_price);
     const resolvedProductId = productId;
     const resolvedImagePath = productImagePath;
 
-    if (!resolvedOrderId || typeof resolvedOrderId !== 'string') {
-      throw new TypeError('OrderItem orderId is required');
-    }
-    if (!resolvedProductName || typeof resolvedProductName !== 'string') {
-      throw new TypeError('OrderItem productName is required');
-    }
-    if (!Number.isInteger(quantity) || quantity < 1) {
-      throw new RangeError('OrderItem quantity must be a positive integer');
-    }
-    if (typeof resolvedUnitPrice !== 'number' || resolvedUnitPrice < 0) {
-      throw new RangeError('OrderItem unitPrice must be a non-negative number');
-    }
+    validateOrderItem(resolvedOrderId, resolvedProductName, quantity, resolvedUnitPrice);
 
     const rawCreatedAt = createdAt !== undefined && createdAt !== null ? createdAt : created_at;
 

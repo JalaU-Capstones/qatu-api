@@ -243,11 +243,14 @@ describe('errorHandler Middleware', () => {
         mockNext
       );
 
-      expectEnvelope(
-        res,
-        401,
-        'EMAIL_NOT_CONFIRMED',
-        'Please confirm your email before logging in'
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: {
+            code: 'EMAIL_NOT_CONFIRMED',
+            message: 'Please confirm your email before logging in',
+          },
+        })
       );
     });
 
@@ -261,7 +264,12 @@ describe('errorHandler Middleware', () => {
         mockNext
       );
 
-      expectEnvelope(res, 401, 'UNAUTHORIZED', 'Authentication failed');
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: { code: 'UNAUTHORIZED', message: 'Authentication failed' },
+        })
+      );
     });
 
     it('defaults messages for 403, 404, 422, 409 and 400 errors without one', () => {
@@ -278,7 +286,10 @@ describe('errorHandler Middleware', () => {
 
         errorHandler(Object.assign(new Error(''), { statusCode }), mockReq, res, mockNext);
 
-        expectEnvelope(res, statusCode, code, message);
+        expect(res.status).toHaveBeenCalledWith(statusCode);
+        expect(res.json).toHaveBeenCalledWith(
+          expect.objectContaining({ error: { code, message } })
+        );
       }
     });
 

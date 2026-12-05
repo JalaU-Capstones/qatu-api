@@ -14,21 +14,21 @@ describe('Environment & Supabase Configuration', () => {
     const customConfig = createEnvConfig({
       NODE_ENV: 'production',
       PORT: '8080',
-      DATABASE_URL: 'postgresql://user:pass@remote:5432/db',
+      DATABASE_URL: 'postgresql://remote:5432/db',
       SUPABASE_URL: 'https://custom.supabase.co',
-      SUPABASE_ANON_KEY: 'custom-anon-key',
-      SUPABASE_SERVICE_ROLE_KEY: 'custom-service-key',
+      SUPABASE_ANON_KEY: 'configured-anon-value',
+      SUPABASE_SERVICE_ROLE_KEY: 'configured-service-value',
       ALLOWED_ORIGINS: 'https://qatu.example.com, https://admin.qatu.example.com',
     });
 
     expect(customConfig.isProduction).toBe(true);
     expect(customConfig.PORT).toBe(8080);
-    expect(customConfig.DATABASE_URL).toBe('postgresql://user:pass@remote:5432/db');
+    expect(customConfig.DATABASE_URL).toBe('postgresql://remote:5432/db');
     expect(customConfig.SUPABASE_URL).toBe('https://custom.supabase.co');
     expect(customConfig.SUPABASE_STORAGE_PUBLIC_URL).toBe(
       'https://custom.supabase.co/storage/v1/object/public'
     );
-    expect(customConfig.SUPABASE_SERVICE_ROLE_KEY).toBe('custom-service-key');
+    expect(customConfig.SUPABASE_SERVICE_ROLE_KEY).toBe('configured-service-value');
     expect(customConfig.ALLOWED_ORIGINS).toEqual([
       'https://qatu.example.com',
       'https://admin.qatu.example.com',
@@ -46,8 +46,8 @@ describe('Environment & Supabase Configuration', () => {
       NODE_ENV: 'production',
       DATABASE_URL: 'postgresql://db.example/qatu',
       SUPABASE_URL: 'https://custom.supabase.co',
-      SUPABASE_ANON_KEY: 'custom-anon-key',
-      SUPABASE_SERVICE_ROLE_KEY: 'custom-service-key',
+      SUPABASE_ANON_KEY: 'configured-anon-value',
+      SUPABASE_SERVICE_ROLE_KEY: 'configured-service-value',
       RABBITMQ_ENABLED: 'true',
     };
 
@@ -61,6 +61,12 @@ describe('Environment & Supabase Configuration', () => {
 
   it('does not fall back to a hard-coded JWT secret', () => {
     expect(createEnvConfig({}).JWT_SECRET).toBe('');
+  });
+
+  it('does not use the anonymous key as the service-role key', () => {
+    const config = createEnvConfig({ SUPABASE_ANON_KEY: 'configured-anon-value' });
+
+    expect(config.SUPABASE_SERVICE_ROLE_KEY).toBe('');
   });
 
   it('keeps development and test defaults free of embedded credentials', () => {

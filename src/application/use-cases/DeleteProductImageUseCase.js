@@ -37,6 +37,27 @@ const unauthorizedError = (message = 'Session token not available for storage up
   return err;
 };
 
+function validateDeleteRequest({ productId, imageId, sellerId, accessToken }) {
+  if (!productId || typeof productId !== 'string') {
+    throw validationError('productId is required');
+  }
+  if (!UUID_RE.test(productId)) {
+    throw validationError('productId must be a valid UUID');
+  }
+  if (!imageId || typeof imageId !== 'string') {
+    throw validationError('imageId is required');
+  }
+  if (!UUID_RE.test(imageId)) {
+    throw validationError('imageId must be a valid UUID');
+  }
+  if (!sellerId || typeof sellerId !== 'string') {
+    throw validationError('sellerId is required');
+  }
+  if (!accessToken || typeof accessToken !== 'string') {
+    throw unauthorizedError('Session token not available for storage upload');
+  }
+}
+
 export class DeleteProductImageUseCase {
   constructor({ productRepository, storageService, profileRepository } = {}) {
     if (!productRepository) throw new Error('productRepository is required');
@@ -47,27 +68,9 @@ export class DeleteProductImageUseCase {
   }
 
   async execute({ productId, imageId, sellerId, accessToken } = {}) {
-    if (!productId || typeof productId !== 'string') {
-      throw validationError('productId is required');
-    }
-    if (!UUID_RE.test(productId)) {
-      throw validationError('productId must be a valid UUID');
-    }
-    if (!imageId || typeof imageId !== 'string') {
-      throw validationError('imageId is required');
-    }
-    if (!UUID_RE.test(imageId)) {
-      throw validationError('imageId must be a valid UUID');
-    }
-    if (!sellerId || typeof sellerId !== 'string') {
-      throw validationError('sellerId is required');
-    }
+    validateDeleteRequest({ productId, imageId, sellerId, accessToken });
 
     await assertNotAdmin(this.profileRepository, sellerId, 'Administrators cannot manage products');
-
-    if (!accessToken || typeof accessToken !== 'string') {
-      throw unauthorizedError('Session token not available for storage upload');
-    }
 
     const product = await this.productRepository.findById(productId);
     if (!product) throw notFoundError('Product not found');
@@ -75,20 +78,7 @@ export class DeleteProductImageUseCase {
     if (product.seller_id !== sellerId) throw forbiddenError();
 
     const image = await this.productRepository.findImageById(imageId);
-    if (!image) throw notFoundError('Product image not found');
-
-    if (image.product_id !== productId) {
-      throw notFoundError('Product image not found');
-    }
-
-    if (product.state === 'published') {
-      const count = await this.productRepository.countImages(productId);
-      if (count === 1) {
-        throw invalidStateError(
-          'Cannot delete the last image of a published product. Unpublish it first.'
-        );
-      }
-    }
+    await this._assertImageCanBeDeleted(image, productId, product);
 
     const deleted = await this.productRepository.deleteImage(imageId);
     if (!deleted) {
@@ -116,5 +106,19 @@ export class DeleteProductImageUseCase {
     return {
       meta: { timestamp: new Date().toISOString() },
     };
+  }
+
+  async _assertImageCanBeDeleted(image, productId, product) {
+    if (!image) throw notFoundError('Product image not found');
+    if (image.product_id !== productId) throw notFoundError('Product image not found');
+
+    if (product.state === 'published') {
+      const count = await this.productRepository.countImages(productId);
+      if (count === 1) {
+        throw invalidStateError(
+          'Cannot delete the last image of a published product. Unpublish it first.'
+        );
+      }
+    }
   }
 }

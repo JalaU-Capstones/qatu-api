@@ -11,6 +11,42 @@ function isValidUUID(val) {
   return typeof val === 'string' && UUID_REGEX.test(val);
 }
 
+function validateIdentity(value, field) {
+  if (value !== null && value !== undefined && !isValidUUID(value)) {
+    throw new Error(`AuditEvent ${field} must be a valid UUID`);
+  }
+}
+
+function validateEventCatalog(eventType, action) {
+  if (eventType === null || eventType === undefined) return;
+  if (!isValidEventType(eventType)) {
+    throw new Error(`Invalid AuditEvent event_type: ${eventType}`);
+  }
+  if (!isActionAllowedForEventType(eventType, action)) {
+    throw new Error(`Action "${action}" is not allowed for event_type "${eventType}"`);
+  }
+}
+
+function validateRequiredText(value, field) {
+  if (!value || typeof value !== 'string' || value.trim() === '') {
+    throw new Error(`AuditEvent ${field} is required`);
+  }
+}
+
+function validateAuditEvent({ actor_id, entity_id, entity_type, event_type, action, outcome }) {
+  validateRequiredText(action, 'action');
+  validateRequiredText(entity_type, 'entity_type');
+  if (entity_type.length > 64) {
+    throw new Error('AuditEvent entity_type must not exceed 64 characters');
+  }
+  validateIdentity(actor_id, 'actor_id');
+  validateIdentity(entity_id, 'entity_id');
+  validateEventCatalog(event_type, action);
+  if (outcome !== null && outcome !== undefined && !isValidOutcome(outcome)) {
+    throw new Error(`Invalid AuditEvent outcome: ${outcome}`);
+  }
+}
+
 export class AuditEvent {
   constructor({
     id = null,
@@ -24,36 +60,7 @@ export class AuditEvent {
     request_id = null,
     created_at = new Date(),
   } = {}) {
-    if (!action || typeof action !== 'string' || action.trim() === '') {
-      throw new Error('AuditEvent action is required');
-    }
-    if (!entity_type || typeof entity_type !== 'string' || entity_type.trim() === '') {
-      throw new Error('AuditEvent entity_type is required');
-    }
-    if (entity_type.length > 64) {
-      throw new Error('AuditEvent entity_type must not exceed 64 characters');
-    }
-
-    if (actor_id !== null && actor_id !== undefined && !isValidUUID(actor_id)) {
-      throw new Error('AuditEvent actor_id must be a valid UUID');
-    }
-
-    if (entity_id !== null && entity_id !== undefined && !isValidUUID(entity_id)) {
-      throw new Error('AuditEvent entity_id must be a valid UUID');
-    }
-
-    if (event_type !== null && event_type !== undefined) {
-      if (!isValidEventType(event_type)) {
-        throw new Error(`Invalid AuditEvent event_type: ${event_type}`);
-      }
-      if (!isActionAllowedForEventType(event_type, action)) {
-        throw new Error(`Action "${action}" is not allowed for event_type "${event_type}"`);
-      }
-    }
-
-    if (outcome !== null && outcome !== undefined && !isValidOutcome(outcome)) {
-      throw new Error(`Invalid AuditEvent outcome: ${outcome}`);
-    }
+    validateAuditEvent({ actor_id, entity_id, entity_type, event_type, action, outcome });
 
     this.id = id !== null && id !== undefined ? Number(id) : null;
     this.actor_id = actor_id ?? null;

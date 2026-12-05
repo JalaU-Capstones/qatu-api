@@ -7,6 +7,23 @@ export const SELLER_APPLICATION_STATUS = Object.freeze({
 
 const VALID_STATUSES = Object.values(SELLER_APPLICATION_STATUS);
 
+function validateSellerApplication(profileId, businessName, description, status) {
+  if (!profileId) throw new Error('SellerApplication profile_id is required');
+  if (businessName.length < 2 || businessName.length > 120) {
+    throw new Error('Business name must be between 2 and 120 characters.');
+  }
+  if (description.length < 20 || description.length > 2000) {
+    throw new Error('Business description must be between 20 and 2000 characters.');
+  }
+  if (!VALID_STATUSES.includes(status)) {
+    throw new Error(`Invalid seller application status: ${status}`);
+  }
+}
+
+function preferDefined(primary, secondary, fallback = null) {
+  return primary !== undefined ? primary : (secondary ?? fallback);
+}
+
 export class SellerApplication {
   constructor({
     id = null,
@@ -36,18 +53,7 @@ export class SellerApplication {
     const resolvedBusinessName = (businessName ?? business_name ?? '').trim();
     const resolvedDescription = (businessDescription ?? business_description ?? '').trim();
 
-    if (!resolvedProfileId) {
-      throw new Error('SellerApplication profile_id is required');
-    }
-    if (resolvedBusinessName.length < 2 || resolvedBusinessName.length > 120) {
-      throw new Error('Business name must be between 2 and 120 characters.');
-    }
-    if (resolvedDescription.length < 20 || resolvedDescription.length > 2000) {
-      throw new Error('Business description must be between 20 and 2000 characters.');
-    }
-    if (!VALID_STATUSES.includes(status)) {
-      throw new Error(`Invalid seller application status: ${status}`);
-    }
+    validateSellerApplication(resolvedProfileId, resolvedBusinessName, resolvedDescription, status);
 
     this.id = id;
     this.profileId = resolvedProfileId;
@@ -56,20 +62,19 @@ export class SellerApplication {
     this.business_name = resolvedBusinessName;
     this.businessDescription = resolvedDescription;
     this.business_description = resolvedDescription;
-    this.contactPhone = contactPhone !== undefined ? contactPhone : (contact_phone ?? null);
+    this.contactPhone = preferDefined(contactPhone, contact_phone);
     this.contact_phone = this.contactPhone;
-    this.contactEmail = contactEmail !== undefined ? contactEmail : (contact_email ?? null);
+    this.contactEmail = preferDefined(contactEmail, contact_email);
     this.contact_email = this.contactEmail;
     this.status = status;
-    this.reviewedBy = reviewedBy !== undefined ? reviewedBy : (reviewed_by ?? null);
+    this.reviewedBy = preferDefined(reviewedBy, reviewed_by);
     this.reviewed_by = this.reviewedBy;
 
     const rawReviewedAt = reviewedAt || reviewed_at;
     this.reviewedAt = rawReviewedAt ? new Date(rawReviewedAt) : null;
     this.reviewed_at = this.reviewedAt ? this.reviewedAt.toISOString() : null;
 
-    this.rejectionReason =
-      rejectionReason !== undefined ? rejectionReason : (rejection_reason ?? null);
+    this.rejectionReason = preferDefined(rejectionReason, rejection_reason);
     this.rejection_reason = this.rejectionReason;
 
     const rawCreated = createdAt || created_at;
