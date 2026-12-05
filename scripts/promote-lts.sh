@@ -50,7 +50,25 @@ printf '%s' "$GITLAB_REGISTRY_PASSWORD" | docker login "$GITLAB_REGISTRY" --user
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
 
 digest_of() {
-  docker buildx imagetools inspect "$1" --format '{{.Digest}}' 2>/dev/null || true
+  if output=$(docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>&1); then
+    if printf '%s\n' "$output" | grep -Eq '^sha256:[a-f0-9]{64}$'; then
+      printf '%s\n' "$output"
+      return 0
+    fi
+    printf 'Unexpected digest output while inspecting %s: %s\n' "$1" "$output" >&2
+    return 1
+  else
+    status=$?
+    case "$output" in
+      *"not found"*|*"manifest unknown"*)
+        return 0
+        ;;
+      *)
+        printf 'Failed to inspect %s: %s\n' "$1" "$output" >&2
+        return "$status"
+        ;;
+    esac
+  fi
 }
 
 SOURCE="${GITLAB_IMAGE}:${DEV_TAG}"
