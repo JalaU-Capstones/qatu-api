@@ -1,20 +1,14 @@
 name: CD
 
-# Outage exception: both providers normally run acceptance and promote for the
-# same main commit. If one is down after both already passed that SHA, rerun
-# this workflow on the available provider and set outage_note to the status
-# page and timestamp. This workflow does not query the other provider.
+# Runs only after a push to main. Production SSH deploy is manual Ansible.
+# migrate and acceptance must pass before promote. LTS_OUTAGE_NOTE is an
+# optional repository variable used when one provider is down. This workflow
+# has no manual trigger and does not query the other provider.
 
 on:
   push:
     branches:
       - main
-  workflow_dispatch:
-    inputs:
-      outage_note:
-        description: Provider outage note (status page and time). Acceptance still runs.
-        required: false
-        type: string
 
 permissions:
   contents: read
@@ -82,5 +76,5 @@ jobs:
           GHCR_USERNAME: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLAB_IMAGE: ${{ vars.GITLAB_IMAGE }}
-          LTS_OUTAGE_NOTE: ${{ github.event.inputs.outage_note }}
+          LTS_OUTAGE_NOTE: ${{ vars.LTS_OUTAGE_NOTE }}
         run: sh scripts/promote-lts.sh
