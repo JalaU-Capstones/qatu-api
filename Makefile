@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: help install dev start lint lint-fix format format-check test test-watch test-coverage test-integration build docker-up docker-down docker-logs db-migrate db-migrate-undo db-migrate-undo-all db-migrate-status db-seed db-seed-undo clean openapi-bundle openapi-lint openapi-validate openapi-preview docker-build docker-build-prod docker-up-dev docker-up-prod docker-up-tools docker-ps docker-shell docker-migrate docker-seed docker-logs-api docker-clean docker-config publish-check tag tag-push supabase-start supabase-stop supabase-stop-no-backup supabase-status performance performance-check performance-report baseline-doc
+.PHONY: help install dev start lint lint-fix format format-check test test-watch test-coverage test-integration build docker-up docker-down docker-logs db-migrate db-migrate-undo db-migrate-undo-all db-migrate-status db-seed db-seed-undo create-admin clean openapi-bundle openapi-lint openapi-validate openapi-preview docker-build docker-build-prod docker-up-dev docker-up-prod docker-up-tools docker-ps docker-shell docker-migrate docker-seed docker-logs-api docker-clean docker-config publish-check tag tag-push supabase-start supabase-stop supabase-stop-no-backup supabase-status performance performance-check performance-report baseline-doc
 
 help:
 	@echo "Qatu API - Available targets:"
@@ -24,6 +24,7 @@ help:
 	@echo "  db-migrate-status  Show migration status"
 	@echo "  db-seed            Run seeders"
 	@echo "  db-seed-undo       Rollback all seeders"
+	@echo "  create-admin       Create the first production admin from env vars"
 	@echo "  openapi-bundle     Bundle modular OpenAPI spec into dist/openapi.bundle.yaml"
 	@echo "  openapi-lint       Lint OpenAPI spec with Redocly and Spectral"
 	@echo "  openapi-validate   Validate OpenAPI spec with Redocly"
@@ -120,6 +121,9 @@ db-seed:
 
 db-seed-undo:
 	pnpm db:seed:undo
+
+create-admin:
+	pnpm create-admin
 
 openapi-bundle:
 	pnpm openapi:bundle

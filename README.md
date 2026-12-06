@@ -184,13 +184,20 @@ The API uses **GitLab CI**, plus a mirror on **GitHub Actions**. See [.docs/CI.m
 | 2   | `build`       | Source syntax check (`node --check`) + production dependency install | all branches + tags |
 | 3   | `test`        | Unit tests with Postgres 17 service                                  | all branches + tags |
 | 4   | `coverage`    | Coverage report (Cobertura artifact)                                 | all branches + tags |
-| 5   | `build-image` | Docker image build + temp tag push (Dockerfile validation)           | all branches + tags |
-| 6   | `push-image`  | Final image tags pushed to GitLab Container Registry                 | `v*` tags only      |
+| 5   | `build-image` | Validate the runtime image. Does not push                            | `v*` tags only      |
+| 6   | `push-image`  | Publish `vX.Y.Z`, `DEV-X.Y.Z`, and `latest`                          | `v*` tags only      |
 | 7   | `migrate`     | Apply pending Development migrations, then wait for `/health`        | `main` only         |
 | 8   | `acceptance`  | Curl the deployed Development API (public 200 and protected 401)     | `main` only         |
 | 9   | `promote`     | Copy the tested `DEV-X.Y.Z` digest to `LTS-X.Y.Z` on both registries | `main` only         |
 
-`push-image` is before `acceptance`. It does not run on `main`; that branch promotes the `DEV` image already published by a `v*` tag. The version bump stays on a `release/vX.Y.Z` branch, not on this feature work.
+A git tag `vX.Y.Z` publishes Docker tags `vX.Y.Z`, `DEV-X.Y.Z`, and `latest`. No `pipeline-*` tag is published. On `main`, `migrate` and `acceptance` run first. `promote` then copies that `DEV` digest to `LTS-X.Y.Z`. Production SSH deployment stays a manual Ansible run. CI does not open a shell on the production server.
+
+### CD pipeline
+
+1. Tests pass on the `vX.Y.Z` tag pipeline, then `push-image` publishes `vX.Y.Z`, `DEV-X.Y.Z`, and `latest`.
+2. A push to `main` runs `migrate`, then `acceptance` against the deployed Development API.
+3. If those jobs pass, `promote` publishes `LTS-X.Y.Z` with the same digest to GHCR and the GitLab registry.
+4. An operator deploys that LTS image to production with Ansible over SSH. That step is not a CI job.
 
 The LTS promotion script accepts an existing tag only when its digest matches the source or it is a one-manifest index whose sole child matches the source digest. Other digest mismatches remain blocked. Newly created tags use `--prefer-index=false` to avoid introducing a wrapper index for a single-manifest image.
 
@@ -205,18 +212,22 @@ Set these in the CI provider. Do not commit the values.
 | `GITLAB_REGISTRY`, `GITLAB_REGISTRY_USER`, `GITLAB_REGISTRY_PASSWORD` | Secrets                               | Built in as `CI_REGISTRY*`                  |
 | `GHCR_USERNAME`, `GHCR_TOKEN`                                         | Not used. Actions uses `GITHUB_TOKEN` | CI/CD variables, protected and masked       |
 | `CD_DATABASE_URL`                                                     | Secret, optional                      | CI/CD variable, optional, masked            |
+| `LTS_OUTAGE_NOTE`                                                     | Repository variable, optional         | CI/CD variable, optional                    |
 
 `CD_DATABASE_URL` is the Development database URL. Set it only when the runner can reach that database. When it is unset, `scripts/cd-migrate.sh` does not open the database: `docker/entrypoint.sh` already runs `db:migrate` before the API listens, and the job waits until `GET /health` returns 200.
 
 ### Image tags
 
-Each release publishes **3 tags** to `$CI_REGISTRY_IMAGE`:
+Git tags are `vX.Y.Z` only. Docker tags published from that tag are:
 
 | Tag             | Format                  | Example     | Mutability |
 | --------------- | ----------------------- | ----------- | ---------- |
 | SemVer (Lab 4)  | `DEV-MAJOR.MINOR.PATCH` | `DEV-2.0.0` | Immutable  |
 | Backward compat | `vMAJOR.MINOR.PATCH`    | `v2.0.0`    | Immutable  |
 | Latest alias    | `latest`                | `latest`    | Mutable    |
+| Production      | `LTS-MAJOR.MINOR.PATCH` | `LTS-3.1.0` | Immutable  |
+
+`LTS-X.Y.Z` is not a git tag. The `promote` job creates it after acceptance passes on `main`.
 
 The version is computed at pipeline runtime from `$CI_COMMIT_TAG` (primary) or `package.json` (fallback). If both exist and disagree, the pipeline fails — this prevents tag/package drift.
 
