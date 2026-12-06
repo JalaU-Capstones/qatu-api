@@ -7,8 +7,10 @@ import { createClient } from '@supabase/supabase-js';
  * Required: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ADMIN_EMAIL, ADMIN_PASSWORD
  * Optional: ADMIN_USERNAME (default admin), ADMIN_FULL_NAME (default Qatu Admin)
  *
- * Run only after migrations and the roles seeder. The Development Supabase
- * project must not be used for this
+ * Run only after migrations, including bootstrap_platform_admin.
+ * The Development Supabase project must not be used for this.
+ * Re-running with the same email adds the admin role and does not
+ * change the password.
  */
 
 function required(name, value) {
@@ -67,35 +69,18 @@ if (created.error) {
   console.log('Auth user created');
 }
 
-const profile = await supabase.from('profiles').upsert(
-  {
-    id: userId,
-    username,
-    full_name: fullName,
-    email,
-  },
-  { onConflict: 'id' }
-);
-if (profile.error) {
-  console.error('Could not save the admin profile');
-  process.exit(1);
-}
-
-const roles = await supabase.from('roles').select('id, name').in('name', ['admin', 'buyer']);
-if (roles.error || !roles.data?.some((role) => role.name === 'admin')) {
-  console.error('Admin role is missing. Seed roles before creating the admin.');
-  process.exit(1);
-}
-
-const links = roles.data.map((role) => ({
-  profile_id: userId,
-  role_id: role.id,
-}));
-const linked = await supabase.from('user_roles').upsert(links, {
-  onConflict: 'profile_id,role_id',
+const assigned = await supabase.rpc('bootstrap_platform_admin', {
+  target_user_id: userId,
+  target_username: username,
+  target_full_name: fullName,
+  target_email: email,
 });
-if (linked.error) {
-  console.error('Could not assign the admin role');
+if (assigned.error) {
+  const code = assigned.error.code || 'error';
+  console.error(`Could not assign the admin role (${code})`);
+  if (code === 'PGRST202') {
+    console.error('Apply migrations before creating the admin.');
+  }
   process.exit(1);
 }
 

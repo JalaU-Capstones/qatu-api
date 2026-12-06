@@ -37,4 +37,6 @@ ADMIN_PASSWORD=... \
 pnpm create-admin
 ```
 
-The script creates the auth user, saves the profile, and grants the `buyer` and `admin` roles. It does not print the password or the service-role key. Run it once.
+The script creates the auth user, then calls `bootstrap_platform_admin`. That function saves the profile and grants `buyer` and `admin`. It does not print the password or the service-role key.
+
+Run it after this migration is deployed. If the auth user already exists, run the same command again: it keeps the password and adds the missing admin role.
