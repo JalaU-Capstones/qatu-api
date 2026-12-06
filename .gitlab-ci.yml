@@ -181,8 +181,8 @@ sonarqube-quality-gate:
     - if: $CI_COMMIT_TAG
 
 # ─────────────────────────────────────────────────────────────────
-# Stage 6: build-image — build container, push temp tag
-# Runs on all branches (validates Dockerfile) + tags
+# Stage 6: build-image — build container for release tags and push temp tag
+# Runs only on v* tag pipelines; branch pipelines do not publish images.
 # ─────────────────────────────────────────────────────────────────
 build-image:
   stage: build-image
@@ -211,8 +211,7 @@ build-image:
   after_script:
     - docker logout "$CI_REGISTRY" || true
   rules:
-    - if: $CI_COMMIT_BRANCH
-    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_TAG =~ /^v.*/
   needs:
     - job: test
     - job: coverage
@@ -282,10 +281,11 @@ push-image:
     - job: build-image
       artifacts: false
 
-# push-image stays before acceptance and runs only on v* tags.
-# On main the DEV image is already published; these jobs do not build it.
+# push-image runs only on v* tag pipelines after build-image publishes TEMP_TAG.
+# Main-branch migration and acceptance jobs do not build images; promote only
+# retags the DEV image from a release-tag pipeline as LTS.
 # migrate runs before acceptance. The container entrypoint also runs
-# db:migrate before the API listens. CD_DATABASE_URL is optional and must
+# db:migrate before the API listens. CD_DATABASE_URL is optional.
 # Outage exception: if one provider is down after both already passed this
 # SHA, rerun on the available CI and set LTS_OUTAGE_NOTE to the status page
 # and timestamp. These jobs do not query the other provider.

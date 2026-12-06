@@ -4,14 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: >-
-          Image tag to publish (e.g. v0.1.0). For workflow_dispatch without a real
-          git tag, use manual-<short-sha>.
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -72,11 +64,7 @@ jobs:
           PKG_VERSION=$(node -p "require('./package.json').version")
           echo "package.json version: ${PKG_VERSION}"
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ github.event.inputs.tag }}"
-          else
-            TAG="${{ github.ref_name }}"
-          fi
+          TAG="${GITHUB_REF_NAME}"
 
           CLEAN_VERSION="${TAG#v}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
