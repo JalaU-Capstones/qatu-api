@@ -50,9 +50,10 @@ printf '%s' "$GITLAB_REGISTRY_PASSWORD" | docker login "$GITLAB_REGISTRY" --user
 printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USERNAME" --password-stdin
 
 digest_of() {
-  if output=$(docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>&1); then
-    if printf '%s\n' "$output" | grep -Eq '^sha256:[a-f0-9]{64}$'; then
-      printf '%s\n' "$output"
+  if output=$(docker buildx imagetools inspect "$1" 2>&1); then
+    digest="$(printf '%s\n' "$output" | awk '/^Digest:[[:space:]]*/ {print $2; exit}')"
+    if printf '%s\n' "$digest" | grep -Eq '^sha256:[a-f0-9]{64}$'; then
+      printf '%s\n' "$digest"
       return 0
     fi
     printf 'Unexpected digest output while inspecting %s: %s\n' "$1" "$output" >&2
