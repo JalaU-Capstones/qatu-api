@@ -2,6 +2,30 @@
 
 All notable changes to Qatu API will be documented in this file.
 
+## v3.1.0 - 2026-12-06
+
+### Reliability
+
+- Isolated OAuth integration audit tests, hardened teardown, and serialized CI test execution to reduce shared-state failures.
+- Addressed SonarQube quality findings and gated image publication on the quality check.
+
+### CI/CD
+
+- Restricted container image publication to release tags and validated that the tag version matches `package.json`.
+- Run the Development migration gate before acceptance checks and LTS promotion.
+- Made LTS promotion idempotent for a single-manifest index whose sole child matches the source digest, while preserving rejection of unrelated digest mismatches.
+
+### Verification
+
+- `CI=true pnpm test`: 2,471 passed, 11 skipped (2,482 total); 226 test files passed and 1 was skipped.
+- `CI=true pnpm test:coverage`: passed with 97.78% statements, 98.12% lines, 98.65% functions, and 96.84% branches.
+- `pnpm lint`, `pnpm format:check`, OpenAPI bundle/lint/validation, JavaScript and shell syntax checks passed.
+
+### Container Images
+
+- `ghcr.io/jalau-capstones/qatu-api:v3.1.0`, `DEV-3.1.0`, and `latest`
+- `registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sd/group-b/grupo-2/api:v3.1.0`, `DEV-3.1.0`, and `latest`
+
 ## v3.0.0 - 2026-11-30
 
 ### New Features

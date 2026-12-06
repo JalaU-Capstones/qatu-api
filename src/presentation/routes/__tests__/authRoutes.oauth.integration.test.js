@@ -122,6 +122,17 @@ const SCHEMA_SQL = `
     for each row execute function public.handle_new_user();
 `;
 
+const createTestSequelize = (connectionUri) =>
+  new Sequelize(connectionUri, {
+    logging: false,
+    pool: {
+      max: 1,
+      min: 0,
+      acquire: 10000,
+      idle: 1000,
+    },
+  });
+
 describe('POST /v1/auth/oauth/exchange (integration)', () => {
   let container;
   let sequelize;
@@ -132,35 +143,31 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
 
   beforeAll(async () => {
     if (process.env.TEST_DATABASE_URL) {
-      try {
-        const url = new URL(process.env.TEST_DATABASE_URL);
-        const originalDb = url.pathname.replace(/^\//, '') || 'postgres';
-        isolatedDbName = `${originalDb}_oauth`;
+      const url = new URL(process.env.TEST_DATABASE_URL);
+      const originalDb = url.pathname.replace(/^\//, '') || 'postgres';
+      isolatedDbName = `${originalDb}_oauth`;
 
-        const adminUrl = new URL(process.env.TEST_DATABASE_URL);
-        adminUrl.pathname = '/postgres';
+      const adminUrl = new URL(process.env.TEST_DATABASE_URL);
+      adminUrl.pathname = '/postgres';
 
-        adminSequelize = new Sequelize(adminUrl.toString(), { logging: false });
-        await adminSequelize.query(`drop database if exists "${isolatedDbName}";`);
-        await adminSequelize.query(`create database "${isolatedDbName}";`);
+      adminSequelize = createTestSequelize(adminUrl.toString());
+      await adminSequelize.query(`drop database if exists "${isolatedDbName}" with (force);`);
+      await adminSequelize.query(`create database "${isolatedDbName}";`);
 
-        const targetUrl = new URL(process.env.TEST_DATABASE_URL);
-        targetUrl.pathname = `/${isolatedDbName}`;
-        sequelize = new Sequelize(targetUrl.toString(), { logging: false });
-      } catch {
-        sequelize = new Sequelize(process.env.TEST_DATABASE_URL, { logging: false });
-      }
+      const targetUrl = new URL(process.env.TEST_DATABASE_URL);
+      targetUrl.pathname = `/${isolatedDbName}`;
+      sequelize = createTestSequelize(targetUrl.toString());
     } else {
       container = await new PostgreSqlContainer('postgres:17-alpine')
         .withDatabase('qatu_test')
         .withUsername('test')
         .withPassword('test')
         .start();
-      sequelize = new Sequelize(container.getConnectionUri(), { logging: false });
+      sequelize = createTestSequelize(container.getConnectionUri());
     }
-
     await sequelize.query(SCHEMA_SQL);
     const profileRepository = new ProfileRepository({ db: sequelize });
+    const recordAuditEventUseCase = { execute: vi.fn().mockResolvedValue(null) };
 
     authServiceMock = {
       exchangeOAuthToken: vi.fn(),
@@ -169,23 +176,29 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
     const authRouter = createAuthRouter({
       authService: authServiceMock,
       profileRepository,
+      recordAuditEventUseCase,
     });
 
-    app = createApp({ authRoutes: authRouter });
+    app = createApp({ authRoutes: authRouter, recordAuditEventUseCase });
   }, 60000);
 
   afterAll(async () => {
-    await sequelize?.close();
-    if (adminSequelize && isolatedDbName) {
+    try {
+      await sequelize?.close();
+    } finally {
       try {
-        await adminSequelize.query(`drop database if exists "${isolatedDbName}";`);
-        await adminSequelize.close();
-      } catch {
-        // Ignore cleanup error
+        if (adminSequelize && isolatedDbName) {
+          await adminSequelize.query(`drop database if exists "${isolatedDbName}" with (force);`);
+        }
+      } finally {
+        try {
+          await adminSequelize?.close();
+        } finally {
+          await container?.stop();
+        }
       }
     }
-    await container?.stop();
-  });
+  }, 60000);
 
   beforeEach(async () => {
     authServiceMock.exchangeOAuthToken.mockReset();
@@ -266,14 +279,23 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
     err.code = 'UNAUTHORIZED';
     authServiceMock.exchangeOAuthToken.mockRejectedValue(err);
 
-    await request(app)
+    const response = await request(app)
       .post('/v1/auth/oauth/exchange')
       .send({ access_token: 'bad', refresh_token: 'rt' })
       .expect(401);
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHORIZED');
   });
 
   it('returns 400 when tokens are missing', async () => {
-    await request(app).post('/v1/auth/oauth/exchange').send({ access_token: 'at' }).expect(400);
+    const response = await request(app)
+      .post('/v1/auth/oauth/exchange')
+      .send({ access_token: 'at' })
+      .expect(400);
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
   });
 
   it('returns 429 after 10 requests in one minute from the same IP', async () => {
@@ -287,7 +309,7 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
       .send({ access_token: 'at', refresh_token: 'rt' });
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe('TOO_MANY_REQUESTS');
-  });
+  }, 30000);
 
   describe('handle_new_user trigger (OAuth username sanitization)', () => {
     // Cleanup helper: remove any profiles created by previous tests in this block.
@@ -299,7 +321,6 @@ describe('POST /v1/auth/oauth/exchange (integration)', () => {
     };
 
     beforeEach(cleanup);
-    afterAll(cleanup);
 
     const insertOAuthUser = async (id, email) => {
       await sequelize.query(

@@ -12,6 +12,22 @@ describe('errorHandler Middleware', () => {
   const mockNext = vi.fn();
   const mockReq = {};
 
+  it('omits query parameters from the error log path', () => {
+    const logSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const req = { originalUrl: '/v1/auth?access_token=secret' };
+
+    try {
+      errorHandler(new Error('Failure'), req, createMockRes(), mockNext);
+
+      expect(logSpy).toHaveBeenCalledWith(
+        '[errorHandler]',
+        expect.objectContaining({ path: '/v1/auth' })
+      );
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
   it('preserves EMAIL_ALREADY_EXISTS when it carries a 409 status code', () => {
     const res = createMockRes();
     const err = new Error('Email already registered');
@@ -227,11 +243,14 @@ describe('errorHandler Middleware', () => {
         mockNext
       );
 
-      expectEnvelope(
-        res,
-        401,
-        'EMAIL_NOT_CONFIRMED',
-        'Please confirm your email before logging in'
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: {
+            code: 'EMAIL_NOT_CONFIRMED',
+            message: 'Please confirm your email before logging in',
+          },
+        })
       );
     });
 
@@ -245,7 +264,12 @@ describe('errorHandler Middleware', () => {
         mockNext
       );
 
-      expectEnvelope(res, 401, 'UNAUTHORIZED', 'Authentication failed');
+      expect(res.status).toHaveBeenCalledWith(401);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: { code: 'UNAUTHORIZED', message: 'Authentication failed' },
+        })
+      );
     });
 
     it('defaults messages for 403, 404, 422, 409 and 400 errors without one', () => {
@@ -262,7 +286,10 @@ describe('errorHandler Middleware', () => {
 
         errorHandler(Object.assign(new Error(''), { statusCode }), mockReq, res, mockNext);
 
-        expectEnvelope(res, statusCode, code, message);
+        expect(res.status).toHaveBeenCalledWith(statusCode);
+        expect(res.json).toHaveBeenCalledWith(
+          expect.objectContaining({ error: { code, message } })
+        );
       }
     });
 

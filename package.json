@@ -1,6 +1,6 @@
 {
   "name": "qatu-api",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Qatu Marketplace Backend API",
   "type": "module",
   "engines": {
@@ -20,6 +20,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.config.integration.js",
+    "acceptance": "sh scripts/acceptance-test.sh",
     "db:migrate": "sequelize-cli db:migrate",
     "db:migrate:undo": "sequelize-cli db:migrate:undo",
     "db:migrate:undo:all": "sequelize-cli db:migrate:undo:all",

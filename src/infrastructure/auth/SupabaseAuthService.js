@@ -56,6 +56,10 @@ export class SupabaseAuthService extends IAuthService {
         throw new Error(`Failed to create user in Supabase: ${createError.message}`);
       }
 
+      if (!created?.user?.id) {
+        throw new Error('Failed to create user in Supabase: no user returned');
+      }
+
       userId = created.user.id;
       userEmail = created.user.email;
       createdAt = created.user.created_at || new Date().toISOString();
@@ -84,6 +88,10 @@ export class SupabaseAuthService extends IAuthService {
           throw err;
         }
         throw new Error(`Failed to sign up in Supabase: ${createError.message}`);
+      }
+
+      if (!created?.user?.id) {
+        throw new Error('Failed to sign up in Supabase: no user returned');
       }
 
       userId = created.user.id;

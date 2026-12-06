@@ -36,26 +36,8 @@ export class CreateRatingUseCase {
   }
 
   async execute({ buyerId, orderId, productId = null, sellerId = null, rating, title, comment }) {
-    const buyerRoles = await this.profileRepository.getRoleNames(buyerId);
-    if (buyerRoles.length !== 1 || buyerRoles[0] !== ROLES.BUYER) {
-      const error = new Error('Only buyers may submit ratings');
-      error.statusCode = 403;
-      error.code = 'FORBIDDEN';
-      throw error;
-    }
-
-    if (!productId && !sellerId) {
-      const error = new Error('A product or seller target is required');
-      error.statusCode = 400;
-      error.code = 'VALIDATION_ERROR';
-      throw error;
-    }
-    if (productId && sellerId) {
-      const error = new Error('A rating may target a product or seller, but not both');
-      error.statusCode = 400;
-      error.code = 'VALIDATION_ERROR';
-      throw error;
-    }
+    await this._assertBuyer(buyerId);
+    this._validateTarget(productId, sellerId);
 
     const eligible = await this.eligibilityService.verify({
       buyerId,
@@ -70,7 +52,46 @@ export class CreateRatingUseCase {
       throw error;
     }
 
-    let targetSellerId = sellerId;
+    const targetSellerId = await this._resolveTargetSellerId(productId, sellerId);
+    const result = await this._persistRating({
+      buyerId,
+      orderId,
+      productId,
+      sellerId,
+      targetSellerId,
+      rating,
+      title,
+      comment,
+    });
+
+    return { data: result.toJSON(), meta: { timestamp: new Date().toISOString() } };
+  }
+
+  async _assertBuyer(buyerId) {
+    const buyerRoles = await this.profileRepository.getRoleNames(buyerId);
+    if (buyerRoles.length === 1 && buyerRoles[0] === ROLES.BUYER) return;
+    const error = new Error('Only buyers may submit ratings');
+    error.statusCode = 403;
+    error.code = 'FORBIDDEN';
+    throw error;
+  }
+
+  _validateTarget(productId, sellerId) {
+    if (!productId && !sellerId) {
+      const error = new Error('A product or seller target is required');
+      error.statusCode = 400;
+      error.code = 'VALIDATION_ERROR';
+      throw error;
+    }
+    if (productId && sellerId) {
+      const error = new Error('A rating may target a product or seller, but not both');
+      error.statusCode = 400;
+      error.code = 'VALIDATION_ERROR';
+      throw error;
+    }
+  }
+
+  async _resolveTargetSellerId(productId, sellerId) {
     if (productId) {
       const product = await this.productRepository.findById(productId);
       if (!product) {
@@ -79,27 +100,38 @@ export class CreateRatingUseCase {
         error.code = 'NOT_FOUND';
         throw error;
       }
-      targetSellerId = product.seller_id;
-    } else {
-      const seller = await this.profileRepository.findById(sellerId);
-      if (!seller) {
-        const error = new Error('Seller not found');
-        error.statusCode = 404;
-        error.code = 'NOT_FOUND';
-        throw error;
-      }
-      const roles = await this.profileRepository.getRoleNames(sellerId);
-      if (!roles.includes(ROLES.SELLER)) {
-        const error = new Error('Target profile is not a seller');
-        error.statusCode = 404;
-        error.code = 'NOT_FOUND';
-        throw error;
-      }
+      return product.seller_id;
     }
 
-    let result;
+    const seller = await this.profileRepository.findById(sellerId);
+    if (!seller) {
+      const error = new Error('Seller not found');
+      error.statusCode = 404;
+      error.code = 'NOT_FOUND';
+      throw error;
+    }
+    const roles = await this.profileRepository.getRoleNames(sellerId);
+    if (!roles.includes(ROLES.SELLER)) {
+      const error = new Error('Target profile is not a seller');
+      error.statusCode = 404;
+      error.code = 'NOT_FOUND';
+      throw error;
+    }
+    return sellerId;
+  }
+
+  async _persistRating({
+    buyerId,
+    orderId,
+    productId,
+    sellerId,
+    targetSellerId,
+    rating,
+    title,
+    comment,
+  }) {
     try {
-      result = await this.transactionManager.run(async (transaction) => {
+      return await this.transactionManager.run(async (transaction) => {
         const duplicate = await this.ratingRepository.findDuplicate(
           { buyerId, productId, sellerId },
           { transaction }
@@ -152,7 +184,5 @@ export class CreateRatingUseCase {
       }
       throw error;
     }
-
-    return { data: result.toJSON(), meta: { timestamp: new Date().toISOString() } };
   }
 }

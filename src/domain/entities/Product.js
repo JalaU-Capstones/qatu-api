@@ -1,3 +1,21 @@
+function preferDefined(primary, secondary) {
+  return primary !== undefined ? primary : secondary;
+}
+
+function preferNonNull(primary, secondary) {
+  return primary !== undefined && primary !== null ? primary : (secondary ?? null);
+}
+
+function normalizeAttributes(attributes) {
+  return attributes && typeof attributes === 'object' && !Array.isArray(attributes)
+    ? attributes
+    : {};
+}
+
+function toOptionalDate(value) {
+  return value ? new Date(value) : null;
+}
+
 export class Product {
   /**
    * @param {Object} params
@@ -55,37 +73,31 @@ export class Product {
     updatedAt,
   } = {}) {
     this.id = id;
-    this.seller_id = seller_id !== undefined ? seller_id : sellerId;
-    this.category_id =
-      category_id !== undefined && category_id !== null ? category_id : (categoryId ?? null);
+    this.seller_id = preferDefined(seller_id, sellerId);
+    this.category_id = preferNonNull(category_id, categoryId);
     this.name = name;
     this.slug = slug;
     this.description = description ?? null;
-    this.price = price !== undefined && price !== null ? Number(price) : 0;
+    this.price = price != null ? Number(price) : 0;
     this.currency = currency || 'USD';
-    this.stock = stock !== undefined && stock !== null ? Number(stock) : 0;
-    this.attributes =
-      attributes && typeof attributes === 'object' && !Array.isArray(attributes) ? attributes : {};
-    this.primary_image_path =
-      primary_image_path !== undefined && primary_image_path !== null
-        ? primary_image_path
-        : (primaryImagePath ?? null);
+    this.stock = stock != null ? Number(stock) : 0;
+    this.attributes = normalizeAttributes(attributes);
+    this.primary_image_path = preferNonNull(primary_image_path, primaryImagePath);
     this.state = state || 'draft';
 
-    const rawRating = average_rating !== undefined ? average_rating : (averageRating ?? 0);
+    const rawRating = preferDefined(average_rating, averageRating ?? 0);
     this.average_rating = Number(rawRating);
 
-    const rawRatingsCount = ratings_count !== undefined ? ratings_count : (ratingsCount ?? 0);
+    const rawRatingsCount = preferDefined(ratings_count, ratingsCount ?? 0);
     this.ratings_count = Number(rawRatingsCount);
 
-    const rawPublished = published_at ?? publishedAt;
-    this.published_at = rawPublished ? new Date(rawPublished) : null;
+    this.published_at = toOptionalDate(published_at ?? publishedAt);
 
-    const rawCreated = created_at !== undefined ? created_at : createdAt;
-    this.created_at = rawCreated ? new Date(rawCreated) : new Date();
+    const rawCreated = preferDefined(created_at, createdAt);
+    this.created_at = toOptionalDate(rawCreated) || new Date();
 
-    const rawUpdated = updated_at !== undefined ? updated_at : updatedAt;
-    this.updated_at = rawUpdated ? new Date(rawUpdated) : new Date();
+    const rawUpdated = preferDefined(updated_at, updatedAt);
+    this.updated_at = toOptionalDate(rawUpdated) || new Date();
   }
 
   toJSON() {

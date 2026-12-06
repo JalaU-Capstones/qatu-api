@@ -1,5 +1,17 @@
 import { resolveImageUrl } from '../utils/imageUrl.js';
 
+function firstDefined(primary, secondary) {
+  return primary !== undefined ? primary : (secondary ?? undefined);
+}
+
+function optionalNumber(value) {
+  return value !== undefined && value !== null && value !== '' ? Number(value) : undefined;
+}
+
+function normalizedSearch(value) {
+  return typeof value === 'string' ? value.trim() : (value ?? undefined);
+}
+
 export class ListProductsRequestDTO {
   /**
    * @param {Object} [params]
@@ -39,28 +51,18 @@ export class ListProductsRequestDTO {
     this.page = page !== undefined && page !== null && page !== '' ? Number(page) : 1;
     this.limit = limit !== undefined && limit !== null && limit !== '' ? Number(limit) : 20;
 
-    this.search = typeof search === 'string' ? search.trim() : (search ?? undefined);
+    this.search = normalizedSearch(search);
+    this.category_id = firstDefined(category_id, categoryId);
 
-    this.category_id = category_id !== undefined ? category_id : (categoryId ?? undefined);
+    this.min_price = optionalNumber(firstDefined(min_price, minPrice));
 
-    const rawMinPrice = min_price !== undefined ? min_price : minPrice;
-    this.min_price =
-      rawMinPrice !== undefined && rawMinPrice !== null && rawMinPrice !== ''
-        ? Number(rawMinPrice)
-        : undefined;
+    this.max_price = optionalNumber(firstDefined(max_price, maxPrice));
 
-    const rawMaxPrice = max_price !== undefined ? max_price : maxPrice;
-    this.max_price =
-      rawMaxPrice !== undefined && rawMaxPrice !== null && rawMaxPrice !== ''
-        ? Number(rawMaxPrice)
-        : undefined;
+    this.seller_id = firstDefined(seller_id, sellerId);
 
-    this.seller_id = seller_id !== undefined ? seller_id : (sellerId ?? undefined);
+    this.sort_by = firstDefined(sortBy, sort_by) || 'created_at';
 
-    const rawSortBy = sortBy !== undefined ? sortBy : sort_by;
-    this.sort_by = rawSortBy || 'created_at';
-
-    const rawSortOrder = sortOrder !== undefined ? sortOrder : sort_order;
+    const rawSortOrder = firstDefined(sortOrder, sort_order);
     this.sort_order = rawSortOrder ? String(rawSortOrder).toLowerCase() : 'desc';
   }
 

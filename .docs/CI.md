@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Qatu Marketplace API uses automated CI pipelines on both **GitLab CI** (primary) and **GitHub Actions** (mirror). The GitLab CI pipeline is structured into 6 sequential stages designed to guarantee quality, enforce architectural standards, generate test coverage artifacts, and publish SemVer-tagged container images to the GitLab Container Registry.
+The Qatu Marketplace API uses automated CI pipelines on both **GitLab CI** (primary) and **GitHub Actions** (mirror). Branch and pull-request pipelines validate code, while image builds and release-tag publication (`DEV-*`, `v*`, and `latest`) run only for `v*` Git tag pushes. Main-branch deployment workflows may promote an already published `DEV-*` image to an `LTS-*` tag after acceptance; they do not build an image.
 
 ### Pipeline Stages
 
@@ -12,8 +12,14 @@ The Qatu Marketplace API uses automated CI pipelines on both **GitLab CI** (prim
 | 2   | `build`       | Source syntax verification (`node --check`) and production dependency resolution (`pnpm install --prod`)                                         | All branches + tags      |
 | 3   | `test`        | Automated test suite execution with a PostgreSQL 17 sidecar service container                                                                    | All branches + tags      |
 | 4   | `coverage`    | Dedicated test coverage measurement and artifact generation (HTML and JSON reports)                                                              | All branches + tags      |
-| 5   | `build-image` | Docker image build targeting the runtime stage and publication of temporary pipeline tag (`pipeline-$CI_PIPELINE_ID`)                            | All branches + tags      |
+| 5   | `build-image` | Docker image build targeting the runtime stage and publication of a temporary pipeline tag (`pipeline-$CI_PIPELINE_ID`)                          | Release tags (`v*`) only |
 | 6   | `push-image`  | SemVer resolution, drift verification, and publication of release container image tags (`DEV-MAJOR.MINOR.PATCH`, `vMAJOR.MINOR.PATCH`, `latest`) | Release tags (`v*`) only |
+
+### Image publishing by CI provider
+
+- **GitLab CI:** Compile, build, test, coverage, and SonarQube jobs run on branches and tags. `build-image` and `push-image` run only for `v*` tag pipelines. The temporary `pipeline-$CI_PIPELINE_ID` registry tag is created only by that tag pipeline, passed from `build-image` to `push-image`, and is never created for branch commits.
+- **GitHub Actions:** `ci.yml` runs validation on configured branches and pull requests but does not build images. `publish-image.yml` builds and publishes release tags to GHCR only when a `v*` Git tag is pushed; it has no manual publishing trigger or temporary pipeline tag.
+- **Deployment workflows:** GitLab and GitHub `migrate` and `acceptance` jobs remain main-branch deployment jobs and do not build images. `promote` also remains on main; after acceptance, it reuses the previously published `DEV-*` image and adds the `LTS-*` tag without rebuilding.
 
 ---
 
@@ -68,13 +74,14 @@ The following paths are excluded from the coverage denominator (team agreement, 
 
 This exclusion is configured in `vitest.config.js` under `test.coverage.exclude`. Adding new migrations or seeders does NOT lower the coverage ratio.
 
-### 5. `build-image`
+### 5. `build-image` (GitLab CI)
 
 - **What it runs**:
   - `docker build --target runtime --tag "$TEMP_TAG" ... .`
   - `docker push "$TEMP_TAG"`
 - **Services**: `docker:27-dind` with `--tls=false`.
-- **Why**: Validates that the multi-stage `Dockerfile` builds cleanly on every branch push, pull request, and release tag. Pushes a transient image tag (`$CI_REGISTRY_IMAGE:pipeline-$CI_PIPELINE_ID`) to the registry so downstream release publication does not need to rebuild the image from scratch.
+- **Rules**: Runs only on `v*` Git tag pushes. Branch pipelines do not build or push a container image.
+- **Why**: Builds the multi-stage `Dockerfile` once for a release and pushes a transient image tag (`$CI_REGISTRY_IMAGE:pipeline-$CI_PIPELINE_ID`) for the downstream release publication job. This temporary tag is not created by branch pipelines.
 
 ### 6. `push-image`
 
@@ -82,7 +89,7 @@ This exclusion is configured in `vitest.config.js` under `test.coverage.exclude`
   - SemVer resolution and drift validation.
   - Re-tags the temporary pipeline image (`$TEMP_TAG`) with final release tags.
   - Pushes all three final tags to the GitLab Container Registry.
-- **Rules**: Runs exclusively on `v*` tag pushes (`if: $CI_COMMIT_TAG =~ /^v.*/`).
+- **Rules**: Runs exclusively on `v*` tag pushes (`if: $CI_COMMIT_TAG =~ /^v.*/`). It depends on `build-image` from the same tag pipeline, so its `$TEMP_TAG` is available before final tags are published.
 - **Why**: Splits container image compilation from release artifact publication. Ensures production release tags are only pushed upon verified release events.
 
 ---
@@ -99,10 +106,10 @@ Each production release publishes **3 tags** to the container registry (`$CI_REG
 
 ### Version Computation and Drift Guard
 
-The version is dynamically resolved at pipeline execution time and is **never hardcoded**:
+The version is dynamically resolved at release-tag pipeline execution time and is **never hardcoded**:
 
 - On release tag events: `$CI_COMMIT_TAG` is stripped of its leading `v` (e.g. `v2.0.0` → `2.0.0`).
-- Fallback on branch runs: Read from `package.json` (`node -p "require('./package.json').version"`).
+- Image publishing does not run on branch pipelines, so there is no branch-version fallback for publishing.
 
 **Drift Guard**: If a tag push occurs, the pipeline compares `${CI_COMMIT_TAG#v}` against `package.json.version`. If they do not match, the pipeline immediately halts with an error:
 
@@ -137,7 +144,7 @@ To publish a new version of the API:
    ```
 4. **Pipeline executes**:
    - `compile`, `build`, `test`, `coverage`, and `build-image` run on the tag.
-   - `push-image` resolves `DEV-2.0.0`, `v2.0.0`, and `latest`, pushing all three to the registry.
+   - `build-image` creates the temporary pipeline tag, then `push-image` consumes it and publishes `DEV-2.0.0`, `v2.0.0`, and `latest`.
 5. **Merge back to main and develop**:
    ```bash
    git checkout main

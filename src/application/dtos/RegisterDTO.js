@@ -1,5 +1,54 @@
 import { resolveImageUrl } from '../utils/imageUrl.js';
 
+function buildRegisteredUser(user, defaultCreatedAt) {
+  return {
+    id: user.id,
+    email: user.email,
+    created_at:
+      user.created_at || (user.createdAt ? user.createdAt.toISOString() : defaultCreatedAt),
+  };
+}
+
+function buildProfileFromRecord(profile, user, defaultCreatedAt) {
+  return {
+    id: profile.id,
+    username: profile.username,
+    full_name: profile.full_name !== undefined ? profile.full_name : profile.fullName || null,
+    email: profile.email || user.email,
+    avatar_path: resolveImageUrl(
+      profile.avatar_path !== undefined ? profile.avatar_path : profile.avatarPath,
+      'avatars'
+    ),
+    bio: profile.bio || null,
+    locale: profile.locale || 'en',
+    created_at:
+      profile.created_at ||
+      (profile.createdAt ? profile.createdAt.toISOString() : defaultCreatedAt),
+    updated_at:
+      profile.updated_at ||
+      (profile.updatedAt ? profile.updatedAt.toISOString() : defaultCreatedAt),
+  };
+}
+
+function buildFallbackProfile(user, defaultCreatedAt) {
+  return {
+    id: user.id,
+    username: user.username || user.email.split('@')[0],
+    full_name: user.fullName || user.full_name || null,
+    email: user.email,
+    avatar_path: null,
+    bio: null,
+    locale: 'en',
+    created_at: defaultCreatedAt,
+    updated_at: defaultCreatedAt,
+  };
+}
+
+function resolveRoles(roles, defaultCreatedAt) {
+  if (Array.isArray(roles) && roles.length > 0) return roles;
+  return [{ id: 1, name: 'buyer', created_at: defaultCreatedAt }];
+}
+
 export class RegisterRequestDTO {
   /**
    * @param {Object} data
@@ -34,54 +83,11 @@ export class RegisterResponseDTO {
    */
   constructor({ user, profile = null, roles = null, timestamp = null }) {
     const defaultCreatedAt = new Date().toISOString();
-    const resolvedUser = {
-      id: user.id,
-      email: user.email,
-      created_at:
-        user.created_at || (user.createdAt ? user.createdAt.toISOString() : defaultCreatedAt),
-    };
-
+    const resolvedUser = buildRegisteredUser(user, defaultCreatedAt);
     const resolvedProfile = profile
-      ? {
-          id: profile.id,
-          username: profile.username,
-          full_name: profile.full_name !== undefined ? profile.full_name : profile.fullName || null,
-          email: profile.email || user.email,
-          avatar_path: resolveImageUrl(
-            profile.avatar_path !== undefined ? profile.avatar_path : profile.avatarPath,
-            'avatars'
-          ),
-          bio: profile.bio || null,
-          locale: profile.locale || 'en',
-          created_at:
-            profile.created_at ||
-            (profile.createdAt ? profile.createdAt.toISOString() : defaultCreatedAt),
-          updated_at:
-            profile.updated_at ||
-            (profile.updatedAt ? profile.updatedAt.toISOString() : defaultCreatedAt),
-        }
-      : {
-          id: user.id,
-          username: user.username || user.email.split('@')[0],
-          full_name: user.fullName || user.full_name || null,
-          email: user.email,
-          avatar_path: null,
-          bio: null,
-          locale: 'en',
-          created_at: defaultCreatedAt,
-          updated_at: defaultCreatedAt,
-        };
-
-    const resolvedRoles =
-      Array.isArray(roles) && roles.length > 0
-        ? roles
-        : [
-            {
-              id: 1,
-              name: 'buyer',
-              created_at: defaultCreatedAt,
-            },
-          ];
+      ? buildProfileFromRecord(profile, user, defaultCreatedAt)
+      : buildFallbackProfile(user, defaultCreatedAt);
+    const resolvedRoles = resolveRoles(roles, defaultCreatedAt);
 
     this._user = resolvedUser;
     this._profile = resolvedProfile;

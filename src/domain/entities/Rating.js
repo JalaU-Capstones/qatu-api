@@ -1,3 +1,12 @@
+function validateRating(buyerId, orderId, productId, sellerId, rating) {
+  if (!buyerId) throw new TypeError('Rating buyerId is required');
+  if (!orderId) throw new TypeError('Rating orderId is required');
+  if (!productId && !sellerId) throw new TypeError('Rating target is required');
+  if (!Number.isInteger(Number(rating)) || Number(rating) < 1 || Number(rating) > 5) {
+    throw new RangeError('Rating must be between 1 and 5');
+  }
+}
+
 export class Rating {
   constructor({
     id = null,
@@ -24,18 +33,13 @@ export class Rating {
     const resolvedSellerId = sellerId ?? seller_id;
     const resolvedRating = rating ?? score;
 
-    if (!resolvedBuyerId) throw new TypeError('Rating buyerId is required');
-    if (!resolvedOrderId) throw new TypeError('Rating orderId is required');
-    if (!resolvedProductId && !resolvedSellerId) {
-      throw new TypeError('Rating target is required');
-    }
-    if (
-      !Number.isInteger(Number(resolvedRating)) ||
-      Number(resolvedRating) < 1 ||
-      Number(resolvedRating) > 5
-    ) {
-      throw new RangeError('Rating must be between 1 and 5');
-    }
+    validateRating(
+      resolvedBuyerId,
+      resolvedOrderId,
+      resolvedProductId,
+      resolvedSellerId,
+      resolvedRating
+    );
 
     this.id = id ?? null;
     this.buyerId = resolvedBuyerId;

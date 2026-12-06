@@ -1,0 +1,86 @@
+name: CD
+
+# Outage exception: both providers normally run acceptance and promote for the
+# same main commit. If one is down after both already passed that SHA, rerun
+# this workflow on the available provider and set outage_note to the status
+# page and timestamp. This workflow does not query the other provider.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      outage_note:
+        description: Provider outage note (status page and time). Acceptance still runs.
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  migrate:
+    name: migrate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply pending Development migrations
+        env:
+          ACCEPTANCE_BASE_URL: ${{ vars.ACCEPTANCE_BASE_URL }}
+          CD_DATABASE_URL: ${{ secrets.CD_DATABASE_URL }}
+        run: sh scripts/cd-migrate.sh
+
+  acceptance:
+    name: acceptance
+    runs-on: ubuntu-latest
+    needs: migrate
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run acceptance tests
+        env:
+          ACCEPTANCE_BASE_URL: ${{ vars.ACCEPTANCE_BASE_URL }}
+        run: sh scripts/acceptance-test.sh
+
+  promote:
+    name: promote
+    runs-on: ubuntu-latest
+    needs: acceptance
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Promote DEV tag to LTS
+        env:
+          GITLAB_REGISTRY: ${{ secrets.GITLAB_REGISTRY }}
+          GITLAB_REGISTRY_USER: ${{ secrets.GITLAB_REGISTRY_USER }}
+          GITLAB_REGISTRY_PASSWORD: ${{ secrets.GITLAB_REGISTRY_PASSWORD }}
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLAB_IMAGE: ${{ vars.GITLAB_IMAGE }}
+          LTS_OUTAGE_NOTE: ${{ github.event.inputs.outage_note }}
+        run: sh scripts/promote-lts.sh

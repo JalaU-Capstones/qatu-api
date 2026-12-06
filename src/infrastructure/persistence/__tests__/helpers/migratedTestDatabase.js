@@ -187,15 +187,21 @@ export async function createMigratedTestDatabase(suffix) {
   return {
     sequelize,
     async close() {
-      await sequelize.close();
-      if (adminSequelize) {
+      try {
+        await sequelize.close();
+      } finally {
         try {
-          await adminSequelize.query(`drop database if exists "${isolatedDbName}" with (force);`);
+          if (adminSequelize && isolatedDbName) {
+            await adminSequelize.query(`drop database if exists "${isolatedDbName}" with (force);`);
+          }
         } finally {
-          await adminSequelize.close();
+          try {
+            await adminSequelize?.close();
+          } finally {
+            await container?.stop();
+          }
         }
       }
-      await container?.stop();
     },
   };
 }

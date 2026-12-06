@@ -8,8 +8,12 @@ stages:
   - sonarqube
   - build-image
   - push-image
+  - migrate
+  - acceptance
+  - promote
 
 variables:
+  GIT_DEPTH: '0'
   PNPM_CACHE_FOLDER: '$CI_PROJECT_DIR/.pnpm-store'
   DOCKER_DRIVER: overlay2
 
@@ -127,8 +131,7 @@ sonarqube-check:
   # Scanner image does not run the Node install from the root before_script
   before_script:
     - 'true'
-  # First scan may fail the gate, image jobs must still run
-  allow_failure: true
+  allow_failure: false
   needs:
     - job: coverage
       artifacts: true
@@ -138,8 +141,8 @@ sonarqube-check:
       -Dsonar.projectKey=qatu-api
       -Dsonar.sources=src
       -Dsonar.tests=src
-      -Dsonar.test.inclusions=**/*.test.js,**/__tests__/**
-      -Dsonar.exclusions=**/*.test.js,**/__tests__/**,src/infrastructure/persistence/migrations/**,src/infrastructure/persistence/seeders/**
+      -Dsonar.test.inclusions=**/*.test.js,**/*.spec.js,**/__tests__/**
+      -Dsonar.exclusions=**/*.test.js,**/*.spec.js,**/__tests__/**,src/infrastructure/persistence/migrations/**,src/infrastructure/persistence/seeders/**
       -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
       -Dsonar.host.url=$SONAR_HOST_URL
       -Dsonar.token=$SONAR_TOKEN
@@ -155,8 +158,7 @@ sonarqube-quality-gate:
   # Scanner image does not run the Node install from the root before_script
   before_script:
     - 'true'
-  # First scan may fail the gate, image jobs must still run
-  allow_failure: true
+  allow_failure: false
   needs:
     - job: sonarqube-check
       artifacts: false
@@ -168,8 +170,8 @@ sonarqube-quality-gate:
       -Dsonar.projectKey=qatu-api
       -Dsonar.sources=src
       -Dsonar.tests=src
-      -Dsonar.test.inclusions=**/*.test.js,**/__tests__/**
-      -Dsonar.exclusions=**/*.test.js,**/__tests__/**,src/infrastructure/persistence/migrations/**,src/infrastructure/persistence/seeders/**
+      -Dsonar.test.inclusions=**/*.test.js,**/*.spec.js,**/__tests__/**
+      -Dsonar.exclusions=**/*.test.js,**/*.spec.js,**/__tests__/**,src/infrastructure/persistence/migrations/**,src/infrastructure/persistence/seeders/**
       -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
       -Dsonar.host.url=$SONAR_HOST_URL
       -Dsonar.token=$SONAR_TOKEN
@@ -179,8 +181,8 @@ sonarqube-quality-gate:
     - if: $CI_COMMIT_TAG
 
 # ─────────────────────────────────────────────────────────────────
-# Stage 6: build-image — build container, push temp tag
-# Runs on all branches (validates Dockerfile) + tags
+# Stage 6: build-image — build container for release tags and push temp tag
+# Runs only on v* tag pipelines; branch pipelines do not publish images.
 # ─────────────────────────────────────────────────────────────────
 build-image:
   stage: build-image
@@ -209,8 +211,7 @@ build-image:
   after_script:
     - docker logout "$CI_REGISTRY" || true
   rules:
-    - if: $CI_COMMIT_BRANCH
-    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_TAG =~ /^v.*/
   needs:
     - job: test
     - job: coverage
@@ -278,4 +279,64 @@ push-image:
     - when: never
   needs:
     - job: build-image
+      artifacts: false
+
+# push-image runs only on v* tag pipelines after build-image publishes TEMP_TAG.
+# Main-branch migration and acceptance jobs do not build images; promote only
+# retags the DEV image from a release-tag pipeline as LTS.
+# migrate runs before acceptance. The container entrypoint also runs
+# db:migrate before the API listens. CD_DATABASE_URL is optional.
+# Outage exception: if one provider is down after both already passed this
+# SHA, rerun on the available CI and set LTS_OUTAGE_NOTE to the status page
+# and timestamp. These jobs do not query the other provider.
+migrate:
+  stage: migrate
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  script:
+    - sh scripts/cd-migrate.sh
+  needs:
+    - job: test
+      artifacts: false
+
+acceptance:
+  stage: acceptance
+  image:
+    name: curlimages/curl:8.11.1
+    entrypoint: ['']
+  before_script: []
+  script:
+    - sh scripts/acceptance-test.sh
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  needs:
+    - job: migrate
+      artifacts: false
+
+promote:
+  stage: promote
+  image:
+    name: docker:27-cli
+    entrypoint: ['']
+  services:
+    - name: docker:27-dind
+      alias: docker
+      command: ['--tls=false']
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ''
+    GITLAB_REGISTRY: $CI_REGISTRY
+    GITLAB_REGISTRY_USER: $CI_REGISTRY_USER
+    GITLAB_REGISTRY_PASSWORD: $CI_REGISTRY_PASSWORD
+    GITLAB_IMAGE: $CI_REGISTRY_IMAGE
+  before_script: []
+  script:
+    - sh scripts/promote-lts.sh
+  after_script:
+    - docker logout "$CI_REGISTRY" || true
+    - docker logout ghcr.io || true
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  needs:
+    - job: acceptance
       artifacts: false

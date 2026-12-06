@@ -119,6 +119,20 @@ describe('multipartProductImageMiddleware', () => {
       });
     });
 
+    it('skips malformed parts before finding a valid image part', () => {
+      const payload = Buffer.from(
+        `--${BOUNDARY}\r\nMalformed header block\r\n` +
+          `--${BOUNDARY}\r\nContent-Disposition: form-data; name="image"\r\n` +
+          `Content-Type: image/png\r\n\r\nPNG\r\n--${BOUNDARY}--\r\n`
+      );
+
+      expect(parseMultipartProductImage(payload, BOUNDARY)).toMatchObject({
+        fieldName: 'image',
+        mimeType: 'image/png',
+        buffer: Buffer.from('PNG'),
+      });
+    });
+
     it('defaults the MIME type when the part has no Content-Type header', () => {
       const payload = Buffer.from(
         `--${BOUNDARY}\r\nContent-Disposition: form-data; name="image"\r\n\r\nPNG\r\n--${BOUNDARY}--\r\n`

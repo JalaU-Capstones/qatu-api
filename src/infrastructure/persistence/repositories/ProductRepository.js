@@ -21,6 +21,10 @@ export function escapeLikePattern(value) {
   return String(value).replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
+function hasFilterValue(value) {
+  return value != null && !(typeof value === 'string' && value.length === 0);
+}
+
 export class ProductRepository extends IProductRepository {
   /**
    * @param {Object} [options]
@@ -534,13 +538,13 @@ export class ProductRepository extends IProductRepository {
     }
 
     const minPrice = filters?.minPrice ?? filters?.min_price;
-    if (minPrice !== undefined && minPrice !== null && minPrice !== '') {
+    if (hasFilterValue(minPrice)) {
       whereClauses.push('p.price >= :minPrice');
       replacements.minPrice = Number(minPrice);
     }
 
     const maxPrice = filters?.maxPrice ?? filters?.max_price;
-    if (maxPrice !== undefined && maxPrice !== null && maxPrice !== '') {
+    if (hasFilterValue(maxPrice)) {
       whereClauses.push('p.price <= :maxPrice');
       replacements.maxPrice = Number(maxPrice);
     }
