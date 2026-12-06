@@ -65,6 +65,20 @@ export default [
     },
   },
   {
+    files: ['scripts/create-admin.js'],
+    languageOptions: {
+      ecmaVersion: 2024,
+      sourceType: 'module',
+      globals: {
+        console: 'readonly',
+        process: 'readonly',
+      },
+    },
+    rules: {
+      'no-console': 'off',
+    },
+  },
+  {
     files: ['performance/**/*.js'],
     languageOptions: {
       ecmaVersion: 2024,
