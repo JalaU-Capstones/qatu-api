@@ -2,6 +2,31 @@
 
 All notable changes to Qatu API will be documented in this file.
 
+## v3.2.0 - 2026-12-06
+
+### New Features
+
+- Added a one-time production admin bootstrap (`pnpm create-admin`) that creates
+  the first admin without seeding sample users or products.
+
+### Fixes
+
+- Assign the admin role through `bootstrap_platform_admin`. The first insert
+  into `user_roles` was blocked by RLS, so the auth user was created without
+  the admin role. Re-running the script with the same email adds the missing
+  role and does not change the password.
+
+### CI/CD
+
+- Publish Docker tags `vX.Y.Z`, `DEV-X.Y.Z`, and `latest` from a git tag
+  `vX.Y.Z`. `LTS-X.Y.Z` is created after acceptance on `main`. Production
+  SSH deploy stays a manual Ansible run.
+
+### Container Images
+
+- `ghcr.io/jalau-capstones/qatu-api:v3.2.0`, `DEV-3.2.0`, and `latest`
+- `registry.gitlab.com/jala-university1/cohort-5/es.cssd-245.ga.t2.26.m2/sd/group-b/grupo-2/api:v3.2.0`, `DEV-3.2.0`, and `latest`
+
 ## v3.1.0 - 2026-12-06
 
 ### Reliability
