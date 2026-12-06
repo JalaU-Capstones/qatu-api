@@ -192,6 +192,8 @@ The API uses **GitLab CI**, plus a mirror on **GitHub Actions**. See [.docs/CI.m
 
 `push-image` is before `acceptance`. It does not run on `main`; that branch promotes the `DEV` image already published by a `v*` tag. The version bump stays on a `release/vX.Y.Z` branch, not on this feature work.
 
+The LTS promotion script accepts an existing tag only when its digest matches the source or it is a one-manifest index whose sole child matches the source digest. Other digest mismatches remain blocked. Newly created tags use `--prefer-index=false` to avoid introducing a wrapper index for a single-manifest image.
+
 ### CD variables
 
 Set these in the CI provider. Do not commit the values.
