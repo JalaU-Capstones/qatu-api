@@ -1,6 +1,6 @@
 {
   "name": "qatu-api",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Qatu Marketplace Backend API",
   "type": "module",
   "engines": {
@@ -26,6 +26,7 @@
     "db:migrate:undo:all": "sequelize-cli db:migrate:undo:all",
     "db:migrate:status": "sequelize-cli db:migrate:status",
     "db:seed": "sequelize-cli db:seed:all",
+    "create-admin": "node scripts/create-admin.js",
     "db:seed:undo": "sequelize-cli db:seed:undo:all",
     "prepare": "husky",
     "openapi:bundle": "redocly bundle qatu@v1 -o dist/openapi.bundle.yaml",
