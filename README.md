@@ -8,6 +8,14 @@ Qatu (Quechua word for "store") is an online digital marketplace where sellers c
 
 > **Bootstrap order matters.** See `.docs/MIGRATIONS.md` for the canonical sequence (`supabase start` → `supabase db reset` → `db:migrate` → `db:seed`).
 
+## CI/CD and Image Publishing
+
+- GitLab CI and GitHub Actions are mirrored and must maintain job/condition parity.
+- Image creation and publication are allowed only for exact tags `vX.Y.Z`, `DEV-X.Y.Z`, or `LTS-X.Y.Z`.
+- Branch builds and non-matching tags do not build or publish images.
+- There is no manual image publish workflow. The tag version must match `package.json.version`.
+- All CI jobs must pass before image publication or main-branch CD promotion. GitHub CD uses `workflow_run` after successful `main` CI; GitLab CD uses explicit `needs` dependencies.
+
 ## Tech Stack
 
 - **Language:** JavaScript (Node.js)
@@ -178,17 +186,17 @@ The API uses **GitLab CI**, plus a mirror on **GitHub Actions**. See [.docs/CI.m
 
 ### Pipeline stages
 
-| #   | Stage         | Purpose                                                              | Runs on             |
-| --- | ------------- | -------------------------------------------------------------------- | ------------------- |
-| 1   | `compile`     | ESLint + Prettier + OpenAPI bundle/validate + security audit         | all branches + tags |
-| 2   | `build`       | Source syntax check (`node --check`) + production dependency install | all branches + tags |
-| 3   | `test`        | Unit tests with Postgres 17 service                                  | all branches + tags |
-| 4   | `coverage`    | Coverage report (Cobertura artifact)                                 | all branches + tags |
-| 5   | `build-image` | Validate the runtime image. Does not push                            | `v*` tags only      |
-| 6   | `push-image`  | Publish `vX.Y.Z`, `DEV-X.Y.Z`, and `latest`                          | `v*` tags only      |
-| 7   | `migrate`     | Apply pending Development migrations, then wait for `/health`        | `main` only         |
-| 8   | `acceptance`  | Curl the deployed Development API (public 200 and protected 401)     | `main` only         |
-| 9   | `promote`     | Copy the tested `DEV-X.Y.Z` digest to `LTS-X.Y.Z` on both registries | `main` only         |
+| #   | Stage         | Purpose                                                              | Runs on                |
+| --- | ------------- | -------------------------------------------------------------------- | ---------------------- |
+| 1   | `compile`     | ESLint + Prettier + OpenAPI bundle/validate + security audit         | all branches + tags    |
+| 2   | `build`       | Source syntax check (`node --check`) + production dependency install | all branches + tags    |
+| 3   | `test`        | Unit tests with Postgres 17 service                                  | all branches + tags    |
+| 4   | `coverage`    | Coverage report (Cobertura artifact)                                 | all branches + tags    |
+| 5   | `build-image` | Validate the runtime image. Does not push                            | exact SemVer tags only |
+| 6   | `push-image`  | Publish `vX.Y.Z`, `DEV-X.Y.Z`, and `latest`                          | exact SemVer tags only |
+| 7   | `migrate`     | Apply pending Development migrations, then wait for `/health`        | `main` only            |
+| 8   | `acceptance`  | Curl the deployed Development API (public 200 and protected 401)     | `main` only            |
+| 9   | `promote`     | Copy the tested `DEV-X.Y.Z` digest to `LTS-X.Y.Z` on both registries | `main` only            |
 
 A git tag `vX.Y.Z` publishes Docker tags `vX.Y.Z`, `DEV-X.Y.Z`, and `latest`. No `pipeline-*` tag is published. On `main`, `migrate` and `acceptance` run first. `promote` then copies that `DEV` digest to `LTS-X.Y.Z`. Production SSH deployment stays a manual Ansible run. CI does not open a shell on the production server.
 

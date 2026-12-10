@@ -203,16 +203,21 @@ build-image:
       --label "org.opencontainers.image.title=Qatu API"
       .
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v.*/
+    - if: '$CI_COMMIT_TAG =~ /^(v|DEV-|LTS-)[0-9]+\.[0-9]+\.[0-9]+$/'
   needs:
+    - job: compile
+    - job: build
+      artifacts: false
     - job: test
     - job: coverage
+    - job: sonarqube-check
+      artifacts: false
     - job: sonarqube-quality-gate
       artifacts: false
 
 # ─────────────────────────────────────────────────────────────────
 # Stage 7: push-image — re-tag with SemVer + push final tags
-# Only on v* tag pushes (release events)
+# Only on exact vX.Y.Z, DEV-X.Y.Z, or LTS-X.Y.Z tag pushes
 # ─────────────────────────────────────────────────────────────────
 push-image:
   stage: push-image
@@ -239,12 +244,14 @@ push-image:
       fi
       if [ -n "$CI_COMMIT_TAG" ]; then
         VERSION="${CI_COMMIT_TAG#v}"
+        VERSION="${VERSION#DEV-}"
+        VERSION="${VERSION#LTS-}"
         echo "Source: git tag → ${CI_COMMIT_TAG} → version ${VERSION}"
       else
         VERSION="${PKG_VERSION}"
         echo "Source: package.json → version ${VERSION}"
       fi
-      if [ -n "$CI_COMMIT_TAG" ] && [ "${CI_COMMIT_TAG#v}" != "$PKG_VERSION" ]; then
+      if [ -n "$CI_COMMIT_TAG" ] && [ "$VERSION" != "$PKG_VERSION" ]; then
         echo "::error::VERSION MISMATCH — git tag ${CI_COMMIT_TAG} does not match package.json ${PKG_VERSION}"
         exit 1
       fi
@@ -270,7 +277,7 @@ push-image:
   after_script:
     - docker logout "$CI_REGISTRY" || true
   rules:
-    - if: $CI_COMMIT_TAG =~ /^v.*/
+    - if: '$CI_COMMIT_TAG =~ /^(v|DEV-|LTS-)[0-9]+\.[0-9]+\.[0-9]+$/'
       when: on_success
     - when: never
   needs:
@@ -288,7 +295,13 @@ migrate:
   script:
     - sh scripts/cd-migrate.sh
   needs:
+    - job: compile
+    - job: build
     - job: test
+      artifacts: false
+    - job: coverage
+      artifacts: false
+    - job: sonarqube-quality-gate
       artifacts: false
 
 acceptance:
