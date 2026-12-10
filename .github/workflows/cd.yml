@@ -1,20 +1,14 @@
 name: CD
 
-# Outage exception: both providers normally run acceptance and promote for the
-# same main commit. If one is down after both already passed that SHA, rerun
-# this workflow on the available provider and set outage_note to the status
-# page and timestamp. This workflow does not query the other provider.
+# Runs only after CI completes successfully for main. migrate and acceptance
+# must pass before promote. This workflow has no manual trigger.
 
 on:
-  push:
-    branches:
-      - main
-  workflow_dispatch:
-    inputs:
-      outage_note:
-        description: Provider outage note (status page and time). Acceptance still runs.
-        required: false
-        type: string
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
 
 permissions:
   contents: read
@@ -22,6 +16,7 @@ permissions:
 
 jobs:
   migrate:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     name: migrate
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -82,5 +77,5 @@ jobs:
           GHCR_USERNAME: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLAB_IMAGE: ${{ vars.GITLAB_IMAGE }}
-          LTS_OUTAGE_NOTE: ${{ github.event.inputs.outage_note }}
+          LTS_OUTAGE_NOTE: ${{ vars.LTS_OUTAGE_NOTE }}
         run: sh scripts/promote-lts.sh
