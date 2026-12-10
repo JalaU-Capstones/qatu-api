@@ -293,3 +293,37 @@ jobs:
             org.opencontainers.image.title=Qatu API
             org.opencontainers.image.source=https://github.com/JalaU-Capstones/qatu-api
             org.opencontainers.image.revision=${{ github.sha }}
+
+  deploy-dev:
+    name: Deploy Development API
+    if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [publish-image]
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Ansible
+        run: python3 -m pip install --user 'ansible>=9,<11'
+
+      - name: Recreate Development API
+        env:
+          TRACKING_CLONE_TOKEN: ${{ secrets.TRACKING_CLONE_TOKEN }}
+          DEV_VAULT_PASSWORD: ${{ secrets.DEV_VAULT_PASSWORD }}
+          DEV_VAULT_YML: ${{ secrets.DEV_VAULT_YML }}
+          DEV_TARGET_SSH_KEY: ${{ secrets.DEV_TARGET_SSH_KEY }}
+          DEV_BASTION_SSH_KEY: ${{ secrets.DEV_BASTION_SSH_KEY }}
+          DEV_TARGET_HOST_IP: ${{ vars.DEV_TARGET_HOST_IP }}
+          DEV_TARGET_SSH_USER: ${{ vars.DEV_TARGET_SSH_USER }}
+          DEV_BASTION_HOST: ${{ vars.DEV_BASTION_HOST }}
+          DEV_BASTION_USER: ${{ vars.DEV_BASTION_USER }}
+          DEV_PUBLIC_HOSTNAME: ${{ vars.DEV_PUBLIC_HOSTNAME }}
+          DEV_FRONTEND_URL: ${{ vars.DEV_FRONTEND_URL }}
+          DEV_API_URL: ${{ vars.DEV_API_URL }}
+          DEV_CORS_ALLOWED_ORIGINS: ${{ vars.DEV_CORS_ALLOWED_ORIGINS }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          sh scripts/deploy-dev-api.sh

@@ -12,6 +12,7 @@ The Qatu Marketplace API uses **GitLab CI** and **GitHub Actions** as mirrored, 
 - The tag version must match `package.json.version`; mismatches block publication.
 - All compile, build, test, coverage, and SonarQube jobs must pass before `publish-image` or the GitLab publish stages run.
 - The GitHub CD workflow starts only after GitHub CI succeeds for `main`; GitLab CD stages use `needs` dependencies and start only after the same CI gates pass.
+- An exact git tag `vX.Y.Z` runs `deploy-dev` after the image is published. The job recreates the Development API from `DEV-X.Y.Z` and fails unless `/health` answers. It does not deploy production.
 
 ### Pipeline Stages
 
@@ -23,12 +24,13 @@ The Qatu Marketplace API uses **GitLab CI** and **GitHub Actions** as mirrored, 
 | 4   | `coverage`    | Dedicated test coverage measurement and artifact generation (HTML and JSON reports)                                                              | All branches + tags      |
 | 5   | `build-image` | Docker image build targeting the runtime stage and publication of a temporary pipeline tag (`pipeline-$CI_PIPELINE_ID`)                          | Release tags (`v*`) only |
 | 6   | `push-image`  | SemVer resolution, drift verification, and publication of release container image tags (`DEV-MAJOR.MINOR.PATCH`, `vMAJOR.MINOR.PATCH`, `latest`) | Release tags (`v*`) only |
+| 7   | `deploy-dev`  | Ansible Recreate of the Development API from `DEV-X.Y.Z`, then an in-container `/health` check                                                   | Exact git tag `vX.Y.Z`   |
 
 ### Image publishing by CI provider
 
 - **GitLab CI:** Compile, build, test, coverage, and SonarQube jobs run on branches and tags. `build-image` and `push-image` run only for `v*` tag pipelines. The temporary `pipeline-$CI_PIPELINE_ID` registry tag is created only by that tag pipeline, passed from `build-image` to `push-image`, and is never created for branch commits.
 - **GitHub Actions:** `ci.yml` runs validation on configured branches and pull requests and contains the `publish-image` job behind exact tag and `needs` gates. It publishes release tags to GHCR only when `vX.Y.Z`, `DEV-X.Y.Z`, or `LTS-X.Y.Z` is pushed; it has no manual publishing trigger.
-- **Deployment workflows:** GitLab and GitHub `migrate` and `acceptance` jobs remain main-branch deployment jobs and do not build images. `promote` also remains on main; after acceptance, it reuses the previously published `DEV-*` image and adds the `LTS-*` tag without rebuilding.
+- **Deployment workflows:** On an exact `vX.Y.Z` tag, `deploy-dev` runs after image publication and recreates only the Development API. `migrate` and `acceptance` remain main-branch jobs and do not build images. `promote` also remains on main; after acceptance, it reuses the previously published `DEV-*` image and adds the `LTS-*` tag without rebuilding. Production Ansible deployment stays manual.
 
 ---
 
@@ -100,6 +102,14 @@ This exclusion is configured in `vitest.config.js` under `test.coverage.exclude`
   - Pushes all three final tags to the GitLab Container Registry.
 - **Rules**: Runs exclusively on `v*` tag pushes (`if: $CI_COMMIT_TAG =~ /^v.*/`). It depends on `build-image` from the same tag pipeline, so its `$TEMP_TAG` is available before final tags are published.
 - **Why**: Splits container image compilation from release artifact publication. Ensures production release tags are only pushed upon verified release events.
+
+### 7. `deploy-dev`
+
+- **What it runs**: `scripts/deploy-dev-api.sh`. The script clones `tracking`, then runs `playbooks/deploy-dev-api.yml` with `recreate: always` for `qatu-api`.
+- **Image**: `ghcr.io/jalau-capstones/qatu-api:DEV-X.Y.Z`, taken from the `vX.Y.Z` git tag. `latest` and `LTS-X.Y.Z` are refused by the playbook.
+- **Rules**: Exact git tag `vX.Y.Z` only, and only after `push-image` (GitLab) or `publish-image` (GitHub). Branch pipelines do not deploy. `DEV-*` and `LTS-*` git tags do not deploy.
+- **Health**: Ansible retries `wget` against `http://127.0.0.1:3000/health` inside the container. A failed check fails the job.
+- **Out of scope**: The client, SonarQube, and the production host. Production remains a manual Ansible run of `playbooks/deploy.yml`.
 
 ---
 
