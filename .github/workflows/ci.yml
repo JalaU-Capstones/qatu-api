@@ -6,12 +6,15 @@ on:
       - main
       - develop
       - 'release/**'
+    tags:
+      - 'v*'
+      - 'DEV-*'
+      - 'LTS-*'
   pull_request:
     branches:
       - main
       - develop
       - 'release/**'
-  workflow_dispatch:
 
 jobs:
   compile:
@@ -214,3 +217,79 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+  publish-image:
+    name: Publish Container Image
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [compile, build, test, coverage, sonarqube]
+    permissions:
+      contents: read
+      packages: write
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: qatu_test
+        ports:
+          - 5432:5432
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Validate exact tag and package version
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            VERSION="${BASH_REMATCH[1]}"
+          elif [[ "$TAG" =~ ^DEV-([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            VERSION="${BASH_REMATCH[1]}"
+          elif [[ "$TAG" =~ ^LTS-([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            VERSION="${BASH_REMATCH[1]}"
+          else
+            echo "::error::Tag $TAG is not allowed; expected vX.Y.Z, DEV-X.Y.Z, or LTS-X.Y.Z"
+            exit 1
+          fi
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$PKG_VERSION" ]; then
+            echo "::error::Tag $TAG does not match package.json $PKG_VERSION"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "IMAGE_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+        with:
+          platforms: linux/amd64,linux/arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push allowed image tags
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          target: runtime
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/jalau-capstones/qatu-api:${{ env.IMAGE_TAG }}
+            ghcr.io/jalau-capstones/qatu-api:DEV-${{ env.VERSION }}
+            ghcr.io/jalau-capstones/qatu-api:latest
+          labels: |
+            org.opencontainers.image.title=Qatu API
+            org.opencontainers.image.source=https://github.com/JalaU-Capstones/qatu-api
+            org.opencontainers.image.revision=${{ github.sha }}

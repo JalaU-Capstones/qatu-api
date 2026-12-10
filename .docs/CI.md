@@ -2,7 +2,16 @@
 
 ## Overview
 
-The Qatu Marketplace API uses automated CI pipelines on both **GitLab CI** (primary) and **GitHub Actions** (mirror). Branch and pull-request pipelines validate code, while image builds and release-tag publication (`DEV-*`, `v*`, and `latest`) run only for `v*` Git tag pushes. Main-branch deployment workflows may promote an already published `DEV-*` image to an `LTS-*` tag after acceptance; they do not build an image.
+The Qatu Marketplace API uses **GitLab CI** and **GitHub Actions** as mirrored, dual-CI pipelines.
+
+### Image publication policy
+
+- Container images are created and published only for exact Git tags `vX.Y.Z`, `DEV-X.Y.Z`, or `LTS-X.Y.Z`.
+- Branch pipelines and non-matching tags never build or publish images.
+- There is no `workflow_dispatch` or manual image-publishing job.
+- The tag version must match `package.json.version`; mismatches block publication.
+- All compile, build, test, coverage, and SonarQube jobs must pass before `publish-image` or the GitLab publish stages run.
+- The GitHub CD workflow starts only after GitHub CI succeeds for `main`; GitLab CD stages use `needs` dependencies and start only after the same CI gates pass.
 
 ### Pipeline Stages
 
@@ -18,7 +27,7 @@ The Qatu Marketplace API uses automated CI pipelines on both **GitLab CI** (prim
 ### Image publishing by CI provider
 
 - **GitLab CI:** Compile, build, test, coverage, and SonarQube jobs run on branches and tags. `build-image` and `push-image` run only for `v*` tag pipelines. The temporary `pipeline-$CI_PIPELINE_ID` registry tag is created only by that tag pipeline, passed from `build-image` to `push-image`, and is never created for branch commits.
-- **GitHub Actions:** `ci.yml` runs validation on configured branches and pull requests but does not build images. `publish-image.yml` builds and publishes release tags to GHCR only when a `v*` Git tag is pushed; it has no manual publishing trigger or temporary pipeline tag.
+- **GitHub Actions:** `ci.yml` runs validation on configured branches and pull requests and contains the `publish-image` job behind exact tag and `needs` gates. It publishes release tags to GHCR only when `vX.Y.Z`, `DEV-X.Y.Z`, or `LTS-X.Y.Z` is pushed; it has no manual publishing trigger.
 - **Deployment workflows:** GitLab and GitHub `migrate` and `acceptance` jobs remain main-branch deployment jobs and do not build images. `promote` also remains on main; after acceptance, it reuses the previously published `DEV-*` image and adds the `LTS-*` tag without rebuilding.
 
 ---
