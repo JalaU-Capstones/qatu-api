@@ -2,6 +2,14 @@
 
 All notable changes to Qatu API will be documented in this file.
 
+## [3.3.0] - 2026-12-10
+
+### CI/CD
+
+- Recreate the Development API from `DEV-X.Y.Z` when an exact git tag `vX.Y.Z` is pushed.
+- Gate that deploy on the in-container `/health` check. Branch pipelines and `DEV-*` or `LTS-*` git tags do not deploy.
+- Keep production deployment as a manual Ansible run.
+
 ## [3.2.1] - 2026-12-10
 
 ### CI/CD
