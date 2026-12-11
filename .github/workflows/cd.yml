@@ -99,6 +99,8 @@ jobs:
           PROD_BASTION_HOST: ${{ vars.PROD_BASTION_HOST }}
           PROD_BASTION_USER: ${{ vars.PROD_BASTION_USER }}
           PROD_PUBLIC_HOSTNAME: ${{ vars.PROD_PUBLIC_HOSTNAME }}
+          PROD_API_IMAGE: ${{ vars.PROD_API_IMAGE }}
+          PROD_API_IMAGE_VERSION: ${{ vars.PROD_API_IMAGE_VERSION }}
           PROD_VAULT_PASSWORD: ${{ secrets.PROD_VAULT_PASSWORD }}
           PROD_VAULT_YML: ${{ secrets.PROD_VAULT_YML }}
           PROD_TARGET_SSH_KEY: ${{ secrets.PROD_TARGET_SSH_KEY }}

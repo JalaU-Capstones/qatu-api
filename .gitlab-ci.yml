@@ -301,6 +301,11 @@ deploy-dev:
   script:
     - apt-get update && apt-get install -y --no-install-recommends git openssh-client ca-certificates
     - pip install --no-cache-dir 'ansible>=9,<11'
+    - export DEV_API_IMAGE="${DEV_API_IMAGE:-}"
+    - export DEV_API_IMAGE_VERSION="${DEV_API_IMAGE_VERSION:-}"
+    - export DEV_REGISTRY_REPOSITORY="${DEV_REGISTRY_REPOSITORY:-ghcr.io/jalau-capstones/qatu-api}"
+    - export DEV_REGISTRY_HOST="${DEV_REGISTRY_HOST:-ghcr.io}"
+    - export DEV_REGISTRY_TOKEN="${DEV_REGISTRY_TOKEN:-}"
     - sh scripts/deploy-dev-api.sh
 
 # Production SSH deploy stays manual in Ansible. These jobs do not deploy.
@@ -368,7 +373,7 @@ promote:
 deploy-prod:
   stage: deploy-prod
   image: python:3.12-slim
-  timeout-minutes: 45
+  timeout: 45m
   before_script: []
   variables:
     TRACKING_REF: main
@@ -377,6 +382,8 @@ deploy-prod:
     PROD_BASTION_HOST: $PROD_BASTION_HOST
     PROD_BASTION_USER: $PROD_BASTION_USER
     PROD_PUBLIC_HOSTNAME: $PROD_PUBLIC_HOSTNAME
+    PROD_API_IMAGE: $PROD_API_IMAGE
+    PROD_API_IMAGE_VERSION: $PROD_API_IMAGE_VERSION
     PROD_VAULT_PASSWORD: $PROD_VAULT_PASSWORD
     PROD_VAULT_YML: $PROD_VAULT_YML
     PROD_TARGET_SSH_KEY: $PROD_TARGET_SSH_KEY

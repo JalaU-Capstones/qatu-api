@@ -27,11 +27,68 @@ write_secret() {
 }
 
 RAW="${VERSION:-${CI_COMMIT_TAG:-${GITHUB_REF_NAME:-}}}"
-if ! printf '%s\n' "$RAW" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-  printf 'Development deploy accepts only an exact vX.Y.Z tag, got: %s\n' "${RAW:-<empty>}" >&2
-  exit 1
+resolve_latest_dev_tag() {
+  REGISTRY_REPOSITORY="${DEV_REGISTRY_REPOSITORY:-ghcr.io/jalau-capstones/qatu-api}"
+  REGISTRY_HOST="${DEV_REGISTRY_HOST:-ghcr.io}"
+  PACKAGE_PATH="${REGISTRY_REPOSITORY#*/}"
+
+  TOKEN_URL="https://${REGISTRY_HOST}/token?scope=repository:${PACKAGE_PATH}:pull"
+  if [ -n "${DEV_REGISTRY_TOKEN:-}" ]; then
+    AUTH_HEADER="Bearer ${DEV_REGISTRY_TOKEN}"
+  else
+    AUTH_HEADER=""
+  fi
+
+  if [ -n "$AUTH_HEADER" ]; then
+    TOKEN="$(curl -fsSL -H "Authorization: $AUTH_HEADER" "$TOKEN_URL" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token",""))')" || true
+  else
+    TOKEN="$(curl -fsSL "$TOKEN_URL" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token",""))')" || true
+  fi
+  if [ -z "$TOKEN" ]; then
+    printf 'Unable to authenticate to the registry or registry is rate-limited.\n' >&2
+    exit 1
+  fi
+
+  TAGS="$(curl -fsSL -H "Authorization: Bearer $TOKEN" "https://${REGISTRY_HOST}/v2/${PACKAGE_PATH}/tags/list?n=1000")" || {
+    printf 'Unable to list registry tags; check registry connectivity or rate limits.\n' >&2
+    exit 1
+  }
+
+  printf '%s' "$TAGS" | python3 scripts/resolve-dev-tag.py
+}
+
+DEV_IMAGE="${DEV_API_IMAGE:-${API_IMAGE:-}}"
+DEV_VERSION="${DEV_API_IMAGE_VERSION:-${API_IMAGE_VERSION:-}}"
+
+if [ -n "$DEV_IMAGE" ]; then
+  IMAGE_TAG="${DEV_IMAGE##*:}"
+  if [ -n "$DEV_VERSION" ] && [ "$DEV_VERSION" != "$IMAGE_TAG" ]; then
+    printf 'Development image tag %s and DEV_API_IMAGE_VERSION %s disagree.\n' "$IMAGE_TAG" "$DEV_VERSION" >&2
+    exit 1
+  fi
+  DEV_VERSION="$IMAGE_TAG"
 fi
-VERSION="${RAW#v}"
+
+if [ -n "$DEV_VERSION" ]; then
+  if ! printf '%s\n' "$DEV_VERSION" | grep -Eq '^DEV-[0-9]+\.[0-9]+\.[0-9]+$'; then
+    printf 'Development version must use DEV-X.Y.Z, got: %s\n' "$DEV_VERSION" >&2
+    exit 1
+  fi
+  VERSION="$DEV_VERSION"
+elif printf '%s\n' "$RAW" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+  VERSION="DEV-${RAW#v}"
+elif printf '%s\n' "$RAW" | grep -Eq '^DEV-[0-9]+\.[0-9]+\.[0-9]+$'; then
+  VERSION="$RAW"
+elif [ -n "${RAW:-}" ]; then
+  printf 'Development deploy accepts vX.Y.Z or DEV-X.Y.Z, got: %s\n' "$RAW" >&2
+  exit 1
+else
+  VERSION="$(resolve_latest_dev_tag)"
+  if [ "$VERSION" = "NO_DEV_TAG" ] || [ -z "$VERSION" ]; then
+    printf 'No published DEV-X.Y.Z image tag was found.\n' >&2
+    exit 1
+  fi
+fi
 
 require_var DEV_TARGET_HOST_IP
 require_var DEV_TARGET_SSH_USER
@@ -107,8 +164,8 @@ export BASTION_HOST="$DEV_BASTION_HOST"
 export BASTION_USER="$DEV_BASTION_USER"
 export PUBLIC_HOSTNAME="$DEV_PUBLIC_HOSTNAME"
 export USER_KEY_PATH="$HOME/.ssh/qatu-target"
-export API_IMAGE="ghcr.io/jalau-capstones/qatu-api:DEV-${VERSION}"
-export API_IMAGE_VERSION="DEV-${VERSION}"
+export API_IMAGE="${DEV_IMAGE:-ghcr.io/jalau-capstones/qatu-api:${VERSION}}"
+export API_IMAGE_VERSION="${VERSION}"
 if [ -n "${DEV_FRONTEND_URL:-}" ]; then
   export FRONTEND_URL="$DEV_FRONTEND_URL"
 fi

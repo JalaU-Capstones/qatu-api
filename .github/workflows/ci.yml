@@ -324,6 +324,11 @@ jobs:
           DEV_FRONTEND_URL: ${{ vars.DEV_FRONTEND_URL }}
           DEV_API_URL: ${{ vars.DEV_API_URL }}
           DEV_CORS_ALLOWED_ORIGINS: ${{ vars.DEV_CORS_ALLOWED_ORIGINS }}
+          DEV_API_IMAGE: ${{ vars.DEV_API_IMAGE }}
+          DEV_API_IMAGE_VERSION: ${{ vars.DEV_API_IMAGE_VERSION }}
+          DEV_REGISTRY_REPOSITORY: ${{ vars.DEV_REGISTRY_REPOSITORY }}
+          DEV_REGISTRY_HOST: ${{ vars.DEV_REGISTRY_HOST }}
+          DEV_REGISTRY_TOKEN: ${{ secrets.DEV_REGISTRY_TOKEN }}
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           sh scripts/deploy-dev-api.sh
