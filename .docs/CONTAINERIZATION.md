@@ -66,6 +66,18 @@ The production API compose publishes host port 5000 for the external ingress.
 The client reverse-proxies browser requests at `/v1` to `qatu-api:3000` on the
 shared `qatu-net`.
 
+## Production Blue/Green deployment
+
+The tracking deployment role creates `qatu-api-blue` and `qatu-api-green` on
+`qatu-net`. It reads the active slot from
+`/opt/qatu/api/blue-green-state/active-slot`, deploys the exact retained
+`LTS-X.Y.Z` image to the inactive slot, and validates Docker health plus
+`/health` from inside the candidate. No LB reload occurs before every check
+passes. After validation, the role records the candidate as active and the
+reverse-proxy role validates `nginx -t`, atomically replaces the rendered
+configuration, and reloads `qatu-lb`. The prior slot, container, image, and
+release metadata remain available for rollback.
+
 ## Environment reference
 
 See [`../.env.example`](../.env.example) for the complete variable template.

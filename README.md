@@ -16,7 +16,8 @@ Qatu (Quechua word for "store") is an online digital marketplace where sellers c
 - Branch builds and non-matching tags do not build or publish images.
 - There is no manual image publish workflow. The tag version must match `package.json.version`.
 - All CI jobs must pass before image publication, the development recreate, or main-branch CD promotion. GitHub CD uses `workflow_run` after successful `main` CI; GitLab CD uses explicit `needs` dependencies.
-- An exact git tag `vX.Y.Z` deploys `DEV-X.Y.Z` to development with Ansible Recreate. Production deployment stays manual.
+- An exact git tag `vX.Y.Z` deploys `DEV-X.Y.Z` to development with Ansible Recreate. Production is deployed automatically after migrate/acceptance/promotion gates with the tracking Blue/Green playbook.
+- Production CD is Blue/Green: `qatu-api-blue` and `qatu-api-green` are deployed one at a time, the inactive slot is validated, and `qatu-lb` switches only after success. GitLab and GitHub CD both run migrate -> acceptance -> promote -> deploy-prod in strict order.
 
 ## Tech Stack
 
@@ -209,32 +210,82 @@ A git tag `vX.Y.Z` publishes Docker tags `vX.Y.Z`, `DEV-X.Y.Z`, and `latest`. No
 2. `deploy-dev` recreates the Development API container from `DEV-X.Y.Z`. The job fails if `/health` does not answer. `DEV-*` and `LTS-*` git tags do not deploy.
 3. A push to `main` runs `migrate`, then `acceptance` against the deployed Development API.
 4. If those jobs pass, `promote` publishes `LTS-X.Y.Z` with the same digest to GHCR and the GitLab registry.
-5. An operator deploys that LTS image to production with Ansible over SSH. That step is not a CI job.
+5. `deploy-prod` deploys that LTS image through the tracking Blue/Green playbook after promotion passes.
 
 The LTS promotion script accepts an existing tag only when its digest matches the source or it is a one-manifest index whose sole child matches the source digest. Other digest mismatches remain blocked. Newly created tags use `--prefer-index=false` to avoid introducing a wrapper index for a single-manifest image.
 
-### CD variables
+### CD variables and secrets
 
-Set these in the CI provider. Do not commit the values.
+Set these in the CI provider. Do not commit real values.
 
-| Name                                                                  | GitHub                                    | GitLab                                      |
-| --------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------- |
-| `ACCEPTANCE_BASE_URL`                                                 | Repository variable                       | CI/CD variable, protected                   |
-| `GITLAB_IMAGE`                                                        | Repository variable                       | Not used. The job uses `$CI_REGISTRY_IMAGE` |
-| `GITLAB_REGISTRY`, `GITLAB_REGISTRY_USER`, `GITLAB_REGISTRY_PASSWORD` | Secrets                                   | Built in as `CI_REGISTRY*`                  |
-| `GHCR_USERNAME`, `GHCR_TOKEN`                                         | Not used. Actions uses `GITHUB_TOKEN`     | CI/CD variables, protected and masked       |
-| `CD_DATABASE_URL`                                                     | Secret, optional                          | CI/CD variable, optional, masked            |
-| `LTS_OUTAGE_NOTE`                                                     | Repository variable, optional             | CI/CD variable, optional                    |
-| `TRACKING_CLONE_TOKEN`                                                | Secret. Read access to tracking           | Optional if the job token can clone it      |
-| `DEV_VAULT_YML`, `DEV_VAULT_PASSWORD`                                 | Secrets. Encrypted dev vault and password | File or masked variables, protected         |
-| `DEV_TARGET_SSH_KEY`, `DEV_BASTION_SSH_KEY`                           | Secrets. Target and bastion private keys  | File or masked variables, protected         |
-| `DEV_TARGET_HOST_IP`, `DEV_TARGET_SSH_USER`                           | Repository variables                      | CI/CD variables, protected                  |
-| `DEV_BASTION_HOST`, `DEV_BASTION_USER`, `DEV_PUBLIC_HOSTNAME`         | Repository variables                      | CI/CD variables, protected                  |
-| `DEV_FRONTEND_URL`, `DEV_API_URL`, `DEV_CORS_ALLOWED_ORIGINS`         | Repository variables, optional            | CI/CD variables, optional                   |
+| Name                       | Status                                        | Scope                                       | Purpose / format                                                |
+| -------------------------- | --------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------- |
+| `DEV_TARGET_HOST_IP`       | Mandatory                                     | GitHub variable / GitLab protected variable | Development target IP or hostname                               |
+| `DEV_TARGET_SSH_USER`      | Mandatory                                     | GitHub variable / GitLab protected variable | Development SSH user                                            |
+| `DEV_BASTION_HOST`         | Mandatory                                     | GitHub variable / GitLab protected variable | Development bastion hostname                                    |
+| `DEV_BASTION_USER`         | Mandatory                                     | GitHub variable / GitLab protected variable | Development bastion user                                        |
+| `DEV_PUBLIC_HOSTNAME`      | Mandatory                                     | GitHub variable / GitLab protected variable | Development public hostname                                     |
+| `DEV_VAULT_YML`            | Mandatory                                     | GitHub/GitLab secret or file variable       | Encrypted development Ansible Vault YAML                        |
+| `DEV_VAULT_PASSWORD`       | Mandatory                                     | GitHub/GitLab masked secret                 | Development Vault password                                      |
+| `DEV_TARGET_SSH_KEY`       | Mandatory                                     | GitHub/GitLab secret or file variable       | Development target PEM private key                              |
+| `DEV_BASTION_SSH_KEY`      | Mandatory                                     | GitHub/GitLab secret or file variable       | Development bastion PEM private key                             |
+| `DEV_API_IMAGE`            | Optional                                      | Development deploy                          | Explicit image, for example `ghcr.io/org/qatu-api:DEV-3.3.0`    |
+| `DEV_API_IMAGE_VERSION`    | Optional                                      | Development deploy                          | `DEV-X.Y.Z`; if set it must match `DEV_API_IMAGE`               |
+| `DEV_REGISTRY_REPOSITORY`  | Optional                                      | Latest-tag lookup                           | Repository path; defaults to `ghcr.io/jalau-capstones/qatu-api` |
+| `DEV_REGISTRY_HOST`        | Optional                                      | Latest-tag lookup                           | Registry host; defaults to `ghcr.io`                            |
+| `DEV_REGISTRY_TOKEN`       | Optional secret                               | Latest-tag lookup                           | Registry credential for authenticated/rate-limited lookups      |
+| `DEV_FRONTEND_URL`         | Optional                                      | Development Ansible                         | Frontend URL override                                           |
+| `DEV_API_URL`              | Optional                                      | Development Ansible                         | API URL override                                                |
+| `DEV_CORS_ALLOWED_ORIGINS` | Optional                                      | Development Ansible                         | CORS allowlist override                                         |
+| `PROD_TARGET_HOST_IP`      | Mandatory                                     | GitHub variable / GitLab protected variable | Production target IP or hostname                                |
+| `PROD_TARGET_SSH_USER`     | Mandatory                                     | GitHub variable / GitLab protected variable | Production SSH user                                             |
+| `PROD_BASTION_HOST`        | Mandatory                                     | GitHub variable / GitLab protected variable | Production bastion hostname                                     |
+| `PROD_BASTION_USER`        | Mandatory                                     | GitHub variable / GitLab protected variable | Production bastion user                                         |
+| `PROD_PUBLIC_HOSTNAME`     | Mandatory                                     | GitHub variable / GitLab protected variable | Production public hostname                                      |
+| `PROD_API_IMAGE`           | Mandatory                                     | GitHub variable / GitLab protected variable | Exact image, for example `ghcr.io/org/qatu-api:LTS-3.3.0`       |
+| `PROD_API_IMAGE_VERSION`   | Mandatory                                     | GitHub variable / GitLab protected variable | Exact `LTS-X.Y.Z`; must match `PROD_API_IMAGE`                  |
+| `PROD_VAULT_YML`           | Mandatory                                     | GitHub/GitLab secret or file variable       | Encrypted production Ansible Vault YAML                         |
+| `PROD_VAULT_PASSWORD`      | Mandatory                                     | GitHub/GitLab masked secret                 | Production Vault password                                       |
+| `PROD_TARGET_SSH_KEY`      | Mandatory                                     | GitHub/GitLab secret or file variable       | Production target PEM private key                               |
+| `PROD_BASTION_SSH_KEY`     | Mandatory                                     | GitHub/GitLab secret or file variable       | Production bastion PEM private key                              |
+| `ACCEPTANCE_BASE_URL`      | Mandatory for acceptance/CD                   | GitHub/GitLab variable                      | Public or private acceptance test base URL                      |
+| `CD_DATABASE_URL`          | Optional unless migration command requires it | GitHub/GitLab secret                        | Development database URL for migration CD                       |
+| `TRACKING_CLONE_TOKEN`     | Optional                                      | GitHub/GitLab secret / CI variable          | Optional private tracking repository checkout token             |
+| `TRACKING_REF`             | Optional                                      | Deploy scripts                              | Tracking branch; defaults to `main`                             |
+| `TRACKING_REPO_URL`        | Optional                                      | Development/production deploy scripts       | Defaults to `https://github.com/JalaU-Capstones/tracking.git`   |
+| `TRACKING_REPOSITORY`      | Optional alias                                | Development/production deploy scripts       | Alias for `TRACKING_REPO_URL`; conflicting values are rejected  |
+| `GITLAB_IMAGE`             | Optional                                      | GitHub variable                             | GitLab image override; GitLab uses `$CI_REGISTRY_IMAGE`         |
+| `GITLAB_REGISTRY`          | Optional                                      | GitHub/GitLab promotion                     | GitLab registry hostname                                        |
+| `GITLAB_REGISTRY_USER`     | Optional                                      | GitHub/GitLab promotion secret              | GitLab registry username                                        |
+| `GITLAB_REGISTRY_PASSWORD` | Optional                                      | GitHub/GitLab promotion secret              | GitLab registry password/token                                  |
+| `GHCR_USERNAME`            | Optional/not used                             | GitHub promotion uses `GITHUB_TOKEN`        | Placeholder only; do not configure credentials                  |
+| `GHCR_TOKEN`               | Optional/not used                             | GitHub promotion uses `GITHUB_TOKEN`        | Placeholder only; do not configure credentials                  |
+| `LTS_OUTAGE_NOTE`          | Optional                                      | GitHub/GitLab variable                      | Operator/provider outage note only                              |
+| `SONAR_TOKEN`              | Mandatory for Sonar scan                      | GitHub/GitLab secret                        | SonarQube authentication token                                  |
+| `SONAR_HOST_URL`           | Mandatory for Sonar scan                      | GitHub/GitLab secret or variable            | SonarQube endpoint                                              |
+
+The development deploy is tag-triggered and stays in `deploy-dev`, not `cd.yml`.
+This preserves exact `vX.Y.Z`/`DEV-X.Y.Z` tag behavior and avoids coupling it
+to the main-branch `workflow_run` chain used for migrate, acceptance, promotion,
+and production Blue/Green deployment.
 
 `CD_DATABASE_URL` is the Development database URL. Set it only when the runner can reach that database. When it is unset, `scripts/cd-migrate.sh` does not open the database: `docker/entrypoint.sh` already runs `db:migrate` before the API listens, and the job waits until `GET /health` returns 200.
 
-`deploy-dev` reads the development vault and the two SSH keys from CI variables. It does not store them in the repository. On GitLab, `CI_JOB_TOKEN` can clone `tracking` when that project allows this project's job token. Otherwise set `TRACKING_CLONE_TOKEN`. GitHub always needs `TRACKING_CLONE_TOKEN`. Merge the tracking playbook to `main` before the first API tag that should deploy.
+`deploy-dev` reads the development vault and two SSH keys from CI variables and clones the public GitHub `tracking` repository anonymously by default. `TRACKING_CLONE_TOKEN` or `CI_JOB_TOKEN` is optional and is used only for a private/custom tracking repository. The scripts require `TRACKING_REPO_URL` and `TRACKING_REPOSITORY` to agree when both are set and otherwise default to `https://github.com/JalaU-Capstones/tracking.git`. Temporary `.env` and Vault/key files are mode `600` and removed by an exit trap.
+
+Development deployment image selection:
+
+1. If `DEV_API_IMAGE` is set, it must use a `DEV-X.Y.Z` tag. `DEV_API_IMAGE_VERSION`
+   is optional but must match the image tag when present.
+2. Otherwise, if `DEV_API_IMAGE_VERSION` is set, it must be `DEV-X.Y.Z`.
+3. Otherwise, an exact `vX.Y.Z` or `DEV-X.Y.Z` pipeline tag supplies the version.
+4. For a manual/local invocation with no pinned tag, the script queries the
+   registry and semantically selects the maximum published `DEV-X.Y.Z`.
+   Registry/authentication/rate-limit errors and a missing tag stop the deploy.
+
+Production deployment never falls back to `latest`, `DEV-*`, or `v*`.
+`PROD_API_IMAGE` and `PROD_API_IMAGE_VERSION` are mandatory and must both use
+the same approved `LTS-X.Y.Z` tag.
 
 ### Image tags
 
