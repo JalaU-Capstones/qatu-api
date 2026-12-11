@@ -1,6 +1,7 @@
 # Qatu Marketplace Backend API
 
-![CI Status](https://github.com/JalaU-Capstones/qatu-api/actions/workflows/ci.yml/badge.svg)
+[![CI Status](https://github.com/JalaU-Capstones/qatu-api/actions/workflows/ci.yml/badge.svg)](https://github.com/JalaU-Capstones/qatu-api/actions/workflows/ci.yml)
+[![CD Status](https://github.com/JalaU-Capstones/qatu-api/actions/workflows/cd.yml/badge.svg)](https://github.com/JalaU-Capstones/qatu-api/actions/workflows/cd.yml)
 
 Qatu (Quechua word for "store") is an online digital marketplace where sellers can offer products to buyers.
 
@@ -14,7 +15,8 @@ Qatu (Quechua word for "store") is an online digital marketplace where sellers c
 - Image creation and publication are allowed only for exact tags `vX.Y.Z`, `DEV-X.Y.Z`, or `LTS-X.Y.Z`.
 - Branch builds and non-matching tags do not build or publish images.
 - There is no manual image publish workflow. The tag version must match `package.json.version`.
-- All CI jobs must pass before image publication or main-branch CD promotion. GitHub CD uses `workflow_run` after successful `main` CI; GitLab CD uses explicit `needs` dependencies.
+- All CI jobs must pass before image publication, the development recreate, or main-branch CD promotion. GitHub CD uses `workflow_run` after successful `main` CI; GitLab CD uses explicit `needs` dependencies.
+- An exact git tag `vX.Y.Z` deploys `DEV-X.Y.Z` to development with Ansible Recreate. Production deployment stays manual.
 
 ## Tech Stack
 
@@ -194,18 +196,20 @@ The API uses **GitLab CI**, plus a mirror on **GitHub Actions**. See [.docs/CI.m
 | 4   | `coverage`    | Coverage report (Cobertura artifact)                                 | all branches + tags    |
 | 5   | `build-image` | Validate the runtime image. Does not push                            | exact SemVer tags only |
 | 6   | `push-image`  | Publish `vX.Y.Z`, `DEV-X.Y.Z`, and `latest`                          | exact SemVer tags only |
-| 7   | `migrate`     | Apply pending Development migrations, then wait for `/health`        | `main` only            |
-| 8   | `acceptance`  | Curl the deployed Development API (public 200 and protected 401)     | `main` only            |
-| 9   | `promote`     | Copy the tested `DEV-X.Y.Z` digest to `LTS-X.Y.Z` on both registries | `main` only            |
+| 7   | `deploy-dev`  | Recreate the Development API from `DEV-X.Y.Z` and check `/health`    | exact `vX.Y.Z` tag     |
+| 8   | `migrate`     | Apply pending Development migrations, then wait for `/health`        | `main` only            |
+| 9   | `acceptance`  | Curl the deployed Development API (public 200 and protected 401)     | `main` only            |
+| 10  | `promote`     | Copy the tested `DEV-X.Y.Z` digest to `LTS-X.Y.Z` on both registries | `main` only            |
 
 A git tag `vX.Y.Z` publishes Docker tags `vX.Y.Z`, `DEV-X.Y.Z`, and `latest`. No `pipeline-*` tag is published. On `main`, `migrate` and `acceptance` run first. `promote` then copies that `DEV` digest to `LTS-X.Y.Z`. Production SSH deployment stays a manual Ansible run. CI does not open a shell on the production server.
 
 ### CD pipeline
 
 1. Tests pass on the `vX.Y.Z` tag pipeline, then `push-image` publishes `vX.Y.Z`, `DEV-X.Y.Z`, and `latest`.
-2. A push to `main` runs `migrate`, then `acceptance` against the deployed Development API.
-3. If those jobs pass, `promote` publishes `LTS-X.Y.Z` with the same digest to GHCR and the GitLab registry.
-4. An operator deploys that LTS image to production with Ansible over SSH. That step is not a CI job.
+2. `deploy-dev` recreates the Development API container from `DEV-X.Y.Z`. The job fails if `/health` does not answer. `DEV-*` and `LTS-*` git tags do not deploy.
+3. A push to `main` runs `migrate`, then `acceptance` against the deployed Development API.
+4. If those jobs pass, `promote` publishes `LTS-X.Y.Z` with the same digest to GHCR and the GitLab registry.
+5. An operator deploys that LTS image to production with Ansible over SSH. That step is not a CI job.
 
 The LTS promotion script accepts an existing tag only when its digest matches the source or it is a one-manifest index whose sole child matches the source digest. Other digest mismatches remain blocked. Newly created tags use `--prefer-index=false` to avoid introducing a wrapper index for a single-manifest image.
 
@@ -213,16 +217,24 @@ The LTS promotion script accepts an existing tag only when its digest matches th
 
 Set these in the CI provider. Do not commit the values.
 
-| Name                                                                  | GitHub                                | GitLab                                      |
-| --------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------- |
-| `ACCEPTANCE_BASE_URL`                                                 | Repository variable                   | CI/CD variable, protected                   |
-| `GITLAB_IMAGE`                                                        | Repository variable                   | Not used. The job uses `$CI_REGISTRY_IMAGE` |
-| `GITLAB_REGISTRY`, `GITLAB_REGISTRY_USER`, `GITLAB_REGISTRY_PASSWORD` | Secrets                               | Built in as `CI_REGISTRY*`                  |
-| `GHCR_USERNAME`, `GHCR_TOKEN`                                         | Not used. Actions uses `GITHUB_TOKEN` | CI/CD variables, protected and masked       |
-| `CD_DATABASE_URL`                                                     | Secret, optional                      | CI/CD variable, optional, masked            |
-| `LTS_OUTAGE_NOTE`                                                     | Repository variable, optional         | CI/CD variable, optional                    |
+| Name                                                                  | GitHub                                    | GitLab                                      |
+| --------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------- |
+| `ACCEPTANCE_BASE_URL`                                                 | Repository variable                       | CI/CD variable, protected                   |
+| `GITLAB_IMAGE`                                                        | Repository variable                       | Not used. The job uses `$CI_REGISTRY_IMAGE` |
+| `GITLAB_REGISTRY`, `GITLAB_REGISTRY_USER`, `GITLAB_REGISTRY_PASSWORD` | Secrets                                   | Built in as `CI_REGISTRY*`                  |
+| `GHCR_USERNAME`, `GHCR_TOKEN`                                         | Not used. Actions uses `GITHUB_TOKEN`     | CI/CD variables, protected and masked       |
+| `CD_DATABASE_URL`                                                     | Secret, optional                          | CI/CD variable, optional, masked            |
+| `LTS_OUTAGE_NOTE`                                                     | Repository variable, optional             | CI/CD variable, optional                    |
+| `TRACKING_CLONE_TOKEN`                                                | Secret. Read access to tracking           | Optional if the job token can clone it      |
+| `DEV_VAULT_YML`, `DEV_VAULT_PASSWORD`                                 | Secrets. Encrypted dev vault and password | File or masked variables, protected         |
+| `DEV_TARGET_SSH_KEY`, `DEV_BASTION_SSH_KEY`                           | Secrets. Target and bastion private keys  | File or masked variables, protected         |
+| `DEV_TARGET_HOST_IP`, `DEV_TARGET_SSH_USER`                           | Repository variables                      | CI/CD variables, protected                  |
+| `DEV_BASTION_HOST`, `DEV_BASTION_USER`, `DEV_PUBLIC_HOSTNAME`         | Repository variables                      | CI/CD variables, protected                  |
+| `DEV_FRONTEND_URL`, `DEV_API_URL`, `DEV_CORS_ALLOWED_ORIGINS`         | Repository variables, optional            | CI/CD variables, optional                   |
 
 `CD_DATABASE_URL` is the Development database URL. Set it only when the runner can reach that database. When it is unset, `scripts/cd-migrate.sh` does not open the database: `docker/entrypoint.sh` already runs `db:migrate` before the API listens, and the job waits until `GET /health` returns 200.
+
+`deploy-dev` reads the development vault and the two SSH keys from CI variables. It does not store them in the repository. On GitLab, `CI_JOB_TOKEN` can clone `tracking` when that project allows this project's job token. Otherwise set `TRACKING_CLONE_TOKEN`. GitHub always needs `TRACKING_CLONE_TOKEN`. Merge the tracking playbook to `main` before the first API tag that should deploy.
 
 ### Image tags
 
