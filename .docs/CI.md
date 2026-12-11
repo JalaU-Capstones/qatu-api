@@ -32,6 +32,15 @@ The Qatu Marketplace API uses **GitLab CI** and **GitHub Actions** as mirrored, 
 - **GitHub Actions:** `ci.yml` runs validation on configured branches and pull requests and contains the `publish-image` job behind exact tag and `needs` gates. It publishes release tags to GHCR only when `vX.Y.Z`, `DEV-X.Y.Z`, or `LTS-X.Y.Z` is pushed; it has no manual publishing trigger.
 - **Deployment workflows:** On an exact `vX.Y.Z` tag, `deploy-dev` runs after image publication and recreates only the Development API. `migrate` and `acceptance` remain main-branch jobs and do not build images. `promote` also remains on main; after acceptance, it reuses the previously published `DEV-*` image and adds the `LTS-*` tag without rebuilding. `deploy-prod` then runs the tracking Blue/Green playbook only after promotion succeeds.
 
+Development deployment clones the public GitHub
+`https://github.com/JalaU-Capstones/tracking.git` repository anonymously by
+default. `TRACKING_CLONE_TOKEN` and `CI_JOB_TOKEN` are optional private-repository
+credentials. `TRACKING_REPO_URL` is the canonical variable and
+`TRACKING_REPOSITORY` is accepted only as an exact-value alias; conflicting
+values fail. Deployment scripts stage a mode-`600` temporary `.env` in the
+tracking workspace when exported CI/CD variables must be consumed by
+`load-env.sh`, and the workspace trap removes temporary secrets and files.
+
 ### Production Blue/Green CD gate
 
 GitLab and GitHub Actions run the same sequence on `main`:

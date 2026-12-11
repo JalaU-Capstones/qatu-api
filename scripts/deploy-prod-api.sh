@@ -1,7 +1,12 @@
 #!/bin/sh
 set -eu
 
-TRACKING_REPO_URL="${TRACKING_REPO_URL:-https://github.com/JalaU-Capstones/tracking.git}"
+if [ -n "${TRACKING_REPO_URL:-}" ] && [ -n "${TRACKING_REPOSITORY:-}" ] &&
+   [ "$TRACKING_REPO_URL" != "$TRACKING_REPOSITORY" ]; then
+  printf 'TRACKING_REPO_URL and TRACKING_REPOSITORY disagree.\n' >&2
+  exit 1
+fi
+TRACKING_REPO_URL="${TRACKING_REPO_URL:-${TRACKING_REPOSITORY:-https://github.com/JalaU-Capstones/tracking.git}}"
 TRACKING_REF="${TRACKING_REF:-main}"
 
 require_var() {
@@ -83,6 +88,19 @@ python3 -m pip install --user 'ansible>=9,<11'
 ansible-galaxy collection install -r requirements.yml -p collections
 export ANSIBLE_CONFIG="$WORK/tracking/ansible.cfg"
 export ANSIBLE_COLLECTIONS_PATH="$WORK/tracking/collections"
+
+umask 077
+cat >.env <<EOF
+TARGET_HOST_IP=$PROD_TARGET_HOST_IP
+TARGET_SSH_USER=$PROD_TARGET_SSH_USER
+BASTION_HOST=$PROD_BASTION_HOST
+BASTION_USER=$PROD_BASTION_USER
+PUBLIC_HOSTNAME=$PROD_PUBLIC_HOSTNAME
+USER_KEY_PATH=$HOME/.ssh/qatu-target
+API_IMAGE=$PROD_API_IMAGE
+API_IMAGE_VERSION=$PROD_API_IMAGE_VERSION
+EOF
+chmod 600 .env
 
 bash -c 'source scripts/load-env.sh && ansible-playbook \
   -i inventories/prod/hosts.yml playbooks/deploy.yml \

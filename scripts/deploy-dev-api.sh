@@ -4,7 +4,12 @@
 # Production is not a target. The script does not print key or vault material.
 set -eu
 
-TRACKING_REPO_URL="${TRACKING_REPO_URL:-https://gitlab.com/jala-university1/cohort-5/ES.CSSD-245.GA.T2.26.M2/SD/group-b/grupo-2/devops/tracking.git}"
+if [ -n "${TRACKING_REPO_URL:-}" ] && [ -n "${TRACKING_REPOSITORY:-}" ] &&
+   [ "$TRACKING_REPO_URL" != "$TRACKING_REPOSITORY" ]; then
+  printf 'TRACKING_REPO_URL and TRACKING_REPOSITORY disagree.\n' >&2
+  exit 1
+fi
+TRACKING_REPO_URL="${TRACKING_REPO_URL:-${TRACKING_REPOSITORY:-https://github.com/JalaU-Capstones/tracking.git}}"
 TRACKING_REF="${TRACKING_REF:-main}"
 
 require_var() {
@@ -100,15 +105,10 @@ require_var DEV_VAULT_YML
 require_var DEV_TARGET_SSH_KEY
 require_var DEV_BASTION_SSH_KEY
 
-if [ -z "${TRACKING_CLONE_TOKEN:-}${CI_JOB_TOKEN:-}" ]; then
-  printf 'Missing required variable: TRACKING_CLONE_TOKEN or CI_JOB_TOKEN\n' >&2
-  exit 1
-fi
-
 if [ -n "${TRACKING_CLONE_TOKEN:-}" ]; then
   GIT_USERNAME="${TRACKING_CLONE_USERNAME:-oauth2}"
   GIT_PASSWORD="$TRACKING_CLONE_TOKEN"
-else
+elif [ -n "${CI_JOB_TOKEN:-}" ]; then
   GIT_USERNAME=gitlab-ci-token
   GIT_PASSWORD="$CI_JOB_TOKEN"
 fi
@@ -121,17 +121,17 @@ cleanup() {
 }
 trap cleanup EXIT
 
-cat >"$ASKPASS" <<'EOF'
+if [ -n "${GIT_PASSWORD:-}" ]; then
+  cat >"$ASKPASS" <<'EOF'
 #!/bin/sh
 case "$1" in
   *Username*) printf '%s\n' "$GIT_USERNAME" ;;
   *) printf '%s\n' "$GIT_PASSWORD" ;;
 esac
 EOF
-chmod 700 "$ASKPASS"
-
-export GIT_USERNAME GIT_PASSWORD
-export GIT_ASKPASS="$ASKPASS"
+  chmod 700 "$ASKPASS"
+  export GIT_USERNAME GIT_PASSWORD GIT_ASKPASS="$ASKPASS"
+fi
 export GIT_TERMINAL_PROMPT=0
 
 printf 'Cloning tracking %s at %s\n' "$TRACKING_REPO_URL" "$TRACKING_REF"
@@ -181,6 +181,20 @@ ansible-galaxy collection install -r requirements.yml -p collections
 export ANSIBLE_CONFIG="$WORK/tracking/ansible.cfg"
 export ANSIBLE_COLLECTIONS_PATH="$WORK/tracking/collections"
 
+umask 077
+cat >.env <<EOF
+TARGET_HOST_IP=$DEV_TARGET_HOST_IP
+TARGET_SSH_USER=$DEV_TARGET_SSH_USER
+BASTION_HOST=$DEV_BASTION_HOST
+BASTION_USER=$DEV_BASTION_USER
+PUBLIC_HOSTNAME=$DEV_PUBLIC_HOSTNAME
+USER_KEY_PATH=$HOME/.ssh/qatu-target
+API_IMAGE=$API_IMAGE
+API_IMAGE_VERSION=$API_IMAGE_VERSION
+EOF
+chmod 600 .env
+
+source scripts/load-env.sh
 printf 'Recreating %s on the development host\n' "$API_IMAGE"
 ansible-playbook \
   -i inventories/dev/hosts.yml \
