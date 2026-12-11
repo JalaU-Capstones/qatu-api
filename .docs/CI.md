@@ -30,7 +30,23 @@ The Qatu Marketplace API uses **GitLab CI** and **GitHub Actions** as mirrored, 
 
 - **GitLab CI:** Compile, build, test, coverage, and SonarQube jobs run on branches and tags. `build-image` and `push-image` run only for `v*` tag pipelines. The temporary `pipeline-$CI_PIPELINE_ID` registry tag is created only by that tag pipeline, passed from `build-image` to `push-image`, and is never created for branch commits.
 - **GitHub Actions:** `ci.yml` runs validation on configured branches and pull requests and contains the `publish-image` job behind exact tag and `needs` gates. It publishes release tags to GHCR only when `vX.Y.Z`, `DEV-X.Y.Z`, or `LTS-X.Y.Z` is pushed; it has no manual publishing trigger.
-- **Deployment workflows:** On an exact `vX.Y.Z` tag, `deploy-dev` runs after image publication and recreates only the Development API. `migrate` and `acceptance` remain main-branch jobs and do not build images. `promote` also remains on main; after acceptance, it reuses the previously published `DEV-*` image and adds the `LTS-*` tag without rebuilding. Production Ansible deployment stays manual.
+- **Deployment workflows:** On an exact `vX.Y.Z` tag, `deploy-dev` runs after image publication and recreates only the Development API. `migrate` and `acceptance` remain main-branch jobs and do not build images. `promote` also remains on main; after acceptance, it reuses the previously published `DEV-*` image and adds the `LTS-*` tag without rebuilding. `deploy-prod` then runs the tracking Blue/Green playbook only after promotion succeeds.
+
+### Production Blue/Green CD gate
+
+GitLab and GitHub Actions run the same sequence on `main`:
+
+1. `compile -> build -> test -> coverage -> sonarqube`
+2. `migrate`
+3. `acceptance`
+4. `promote` of the tested `DEV-*` image to `LTS-*`
+5. `deploy-prod`, which runs the tracking Blue/Green role
+
+GitHub CD starts only from a successful `CI` workflow on `main` and uses
+`needs` for every downstream stage. GitLab uses the same stages and explicit
+`needs`. Neither workflow has `workflow_dispatch` or a manual image publication
+job. A candidate that fails container or `/health` validation stops before
+`qatu-lb` receives a new upstream.
 
 ---
 

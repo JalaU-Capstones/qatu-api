@@ -12,6 +12,7 @@ stages:
   - migrate
   - acceptance
   - promote
+  - deploy-prod
 
 variables:
   GIT_DEPTH: '0'
@@ -362,4 +363,29 @@ promote:
     - if: $CI_COMMIT_BRANCH == "main"
   needs:
     - job: acceptance
+      artifacts: false
+
+deploy-prod:
+  stage: deploy-prod
+  image: python:3.12-slim
+  timeout-minutes: 45
+  before_script: []
+  variables:
+    TRACKING_REF: main
+    PROD_TARGET_HOST_IP: $PROD_TARGET_HOST_IP
+    PROD_TARGET_SSH_USER: $PROD_TARGET_SSH_USER
+    PROD_BASTION_HOST: $PROD_BASTION_HOST
+    PROD_BASTION_USER: $PROD_BASTION_USER
+    PROD_PUBLIC_HOSTNAME: $PROD_PUBLIC_HOSTNAME
+    PROD_VAULT_PASSWORD: $PROD_VAULT_PASSWORD
+    PROD_VAULT_YML: $PROD_VAULT_YML
+    PROD_TARGET_SSH_KEY: $PROD_TARGET_SSH_KEY
+    PROD_BASTION_SSH_KEY: $PROD_BASTION_SSH_KEY
+  script:
+    - apt-get update && apt-get install -y --no-install-recommends git openssh-client ca-certificates
+    - sh scripts/deploy-prod-api.sh
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  needs:
+    - job: promote
       artifacts: false

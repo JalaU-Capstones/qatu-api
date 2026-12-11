@@ -16,7 +16,8 @@ Qatu (Quechua word for "store") is an online digital marketplace where sellers c
 - Branch builds and non-matching tags do not build or publish images.
 - There is no manual image publish workflow. The tag version must match `package.json.version`.
 - All CI jobs must pass before image publication, the development recreate, or main-branch CD promotion. GitHub CD uses `workflow_run` after successful `main` CI; GitLab CD uses explicit `needs` dependencies.
-- An exact git tag `vX.Y.Z` deploys `DEV-X.Y.Z` to development with Ansible Recreate. Production deployment stays manual.
+- An exact git tag `vX.Y.Z` deploys `DEV-X.Y.Z` to development with Ansible Recreate. Production is deployed automatically after migrate/acceptance/promotion gates with the tracking Blue/Green playbook.
+- Production CD is Blue/Green: `qatu-api-blue` and `qatu-api-green` are deployed one at a time, the inactive slot is validated, and `qatu-lb` switches only after success. GitLab and GitHub CD both run migrate -> acceptance -> promote -> deploy-prod in strict order.
 
 ## Tech Stack
 
