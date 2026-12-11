@@ -146,6 +146,44 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 See [`.docs/CONTAINERIZATION.md`](./.docs/CONTAINERIZATION.md) for network
 topology, container health checks, and CI image publishing.
 
+### Deployment strategy verification
+
+**Development: recreate**
+
+`deploy-dev` is a Development-only recreate flow:
+
+1. Push an exact `vX.Y.Z` git tag after the corresponding CI image publication.
+2. `scripts/deploy-dev-api.sh` resolves `DEV-X.Y.Z` from the tag or explicit
+   `DEV_API_IMAGE` / `DEV_API_IMAGE_VERSION` variables.
+3. `playbooks/deploy-dev-api.yml` requires a `DEV-X.Y.Z` image and sets
+   `qatu_api_recreate: always`; it replaces `qatu-api`.
+4. An in-container `GET /health` probe must succeed before the job passes.
+5. Verify the temporary SSH/Vault `.env` files are mode `600` and removed by
+   the script exit trap.
+
+**Production: Blue/Green**
+
+`deploy-prod` is separate from the Development recreate flow:
+
+1. The production image must be an explicit matching `LTS-X.Y.Z` pair.
+2. `playbooks/deploy.yml` deploys the inactive `qatu-api-blue` or
+   `qatu-api-green` slot while keeping the active slot serving.
+3. Docker state and in-container `/health` must pass before routing changes.
+4. `qatu-lb` configuration passes `nginx -t`, reloads, and is health-checked.
+5. Slot and release metadata remain under
+   `/opt/qatu/api/blue-green-state/`; use the rollback playbook to switch back.
+
+Local validation for both strategies is:
+
+```bash
+sh -n scripts/deploy-dev-api.sh scripts/deploy-prod-api.sh
+dash scripts/deploy-dev-api.sh   # use the mocked/stubbed harness only
+dash scripts/deploy-prod-api.sh  # use the mocked/stubbed harness only
+pnpm lint
+pnpm format:check
+pnpm test
+```
+
 ## Environment Variables Reference
 
 | Variable                    | Purpose                                         | Development value                                                    | Production value                                        |

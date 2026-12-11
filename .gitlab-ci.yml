@@ -262,7 +262,7 @@ push-image:
       echo "DEV_TAG=${DEV_TAG}" > .env.tags
       echo "V_TAG=${V_TAG}" >> .env.tags
       echo "Resolved: DEV_TAG=${DEV_TAG}, V_TAG=${V_TAG}, latest=latest"
-    - source .env.tags
+    - . ./.env.tags
     - docker build
       --target runtime
       --tag "$CI_REGISTRY_IMAGE:$DEV_TAG"
