@@ -2,6 +2,16 @@
 
 All notable changes to Qatu API will be documented in this file.
 
+## [Unreleased]
+
+### CI/CD
+
+- Integrated production Blue/Green deployment with the tracking Ansible role.
+- Added candidate-slot health/readiness gating before atomic `qatu-lb` switching.
+- Retained prior slot and `LTS-X.Y.Z` release metadata for fast rollback.
+- Extended GitLab/GitHub CD parity through migration, acceptance, promotion,
+  and production deployment stages without manual image publication.
+
 ## [3.3.0] - 2026-12-10
 
 ### CI/CD

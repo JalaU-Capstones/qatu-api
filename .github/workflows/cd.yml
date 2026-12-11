@@ -79,3 +79,28 @@ jobs:
           GITLAB_IMAGE: ${{ vars.GITLAB_IMAGE }}
           LTS_OUTAGE_NOTE: ${{ vars.LTS_OUTAGE_NOTE }}
         run: sh scripts/promote-lts.sh
+
+  deploy-prod:
+    name: deploy-prod
+    runs-on: ubuntu-latest
+    needs: promote
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Deploy validated LTS API with Blue/Green switching
+        env:
+          TRACKING_REF: main
+          TRACKING_REPOSITORY: https://github.com/JalaU-Capstones/tracking.git
+          DEPLOYMENT_SHA: ${{ github.sha }}
+          PROD_TARGET_HOST_IP: ${{ vars.PROD_TARGET_HOST_IP }}
+          PROD_TARGET_SSH_USER: ${{ vars.PROD_TARGET_SSH_USER }}
+          PROD_BASTION_HOST: ${{ vars.PROD_BASTION_HOST }}
+          PROD_BASTION_USER: ${{ vars.PROD_BASTION_USER }}
+          PROD_PUBLIC_HOSTNAME: ${{ vars.PROD_PUBLIC_HOSTNAME }}
+          PROD_VAULT_PASSWORD: ${{ secrets.PROD_VAULT_PASSWORD }}
+          PROD_VAULT_YML: ${{ secrets.PROD_VAULT_YML }}
+          PROD_TARGET_SSH_KEY: ${{ secrets.PROD_TARGET_SSH_KEY }}
+          PROD_BASTION_SSH_KEY: ${{ secrets.PROD_BASTION_SSH_KEY }}
+        run: sh scripts/deploy-prod-api.sh
