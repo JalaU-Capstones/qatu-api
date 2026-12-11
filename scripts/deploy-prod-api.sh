@@ -28,6 +28,8 @@ require_var PROD_TARGET_SSH_USER
 require_var PROD_BASTION_HOST
 require_var PROD_BASTION_USER
 require_var PROD_PUBLIC_HOSTNAME
+require_var PROD_API_IMAGE
+require_var PROD_API_IMAGE_VERSION
 require_var PROD_VAULT_PASSWORD
 require_var PROD_VAULT_YML
 require_var PROD_TARGET_SSH_KEY
@@ -58,14 +60,23 @@ else
   chmod 600 "$VAULT_PASS_FILE"
 fi
 
+if ! printf '%s\n' "$PROD_API_IMAGE_VERSION" | grep -Eq '^LTS-[0-9]+\.[0-9]+\.[0-9]+$'; then
+  printf 'Production version must use approved LTS-X.Y.Z, got: %s\n' "$PROD_API_IMAGE_VERSION" >&2
+  exit 1
+fi
+if [ "${PROD_API_IMAGE##*:}" != "$PROD_API_IMAGE_VERSION" ]; then
+  printf 'Production image tag and PROD_API_IMAGE_VERSION disagree.\n' >&2
+  exit 1
+fi
+
 export TARGET_HOST_IP="$PROD_TARGET_HOST_IP"
 export TARGET_SSH_USER="$PROD_TARGET_SSH_USER"
 export BASTION_HOST="$PROD_BASTION_HOST"
 export BASTION_USER="$PROD_BASTION_USER"
 export PUBLIC_HOSTNAME="$PROD_PUBLIC_HOSTNAME"
 export USER_KEY_PATH="$HOME/.ssh/qatu-target"
-export API_IMAGE="${PROD_API_IMAGE:-ghcr.io/jalau-capstones/qatu-api:LTS-${VERSION:-3.3.0}}"
-export API_IMAGE_VERSION="${PROD_API_IMAGE_VERSION:-${API_IMAGE##*:}}"
+export API_IMAGE="$PROD_API_IMAGE"
+export API_IMAGE_VERSION="$PROD_API_IMAGE_VERSION"
 
 cd "$WORK/tracking"
 python3 -m pip install --user 'ansible>=9,<11'
