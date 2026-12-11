@@ -250,9 +250,10 @@ Set these in the CI provider. Do not commit real values.
 | `PROD_BASTION_SSH_KEY`     | Mandatory                                     | GitHub/GitLab secret or file variable       | Production bastion PEM private key                              |
 | `ACCEPTANCE_BASE_URL`      | Mandatory for acceptance/CD                   | GitHub/GitLab variable                      | Public or private acceptance test base URL                      |
 | `CD_DATABASE_URL`          | Optional unless migration command requires it | GitHub/GitLab secret                        | Development database URL for migration CD                       |
-| `TRACKING_CLONE_TOKEN`     | GitHub mandatory / GitLab optional fallback   | GitHub secret / GitLab CI variable          | Tracking repository checkout token                              |
+| `TRACKING_CLONE_TOKEN`     | Optional                                      | GitHub/GitLab secret / CI variable          | Optional private tracking repository checkout token             |
 | `TRACKING_REF`             | Optional                                      | Deploy scripts                              | Tracking branch; defaults to `main`                             |
-| `TRACKING_REPOSITORY`      | Optional                                      | Production deploy script                    | Tracking clone URL                                              |
+| `TRACKING_REPO_URL`        | Optional                                      | Development/production deploy scripts       | Defaults to `https://github.com/JalaU-Capstones/tracking.git`   |
+| `TRACKING_REPOSITORY`      | Optional alias                                | Development/production deploy scripts       | Alias for `TRACKING_REPO_URL`; conflicting values are rejected  |
 | `GITLAB_IMAGE`             | Optional                                      | GitHub variable                             | GitLab image override; GitLab uses `$CI_REGISTRY_IMAGE`         |
 | `GITLAB_REGISTRY`          | Optional                                      | GitHub/GitLab promotion                     | GitLab registry hostname                                        |
 | `GITLAB_REGISTRY_USER`     | Optional                                      | GitHub/GitLab promotion secret              | GitLab registry username                                        |
@@ -270,7 +271,7 @@ and production Blue/Green deployment.
 
 `CD_DATABASE_URL` is the Development database URL. Set it only when the runner can reach that database. When it is unset, `scripts/cd-migrate.sh` does not open the database: `docker/entrypoint.sh` already runs `db:migrate` before the API listens, and the job waits until `GET /health` returns 200.
 
-`deploy-dev` reads the development vault and the two SSH keys from CI variables. It does not store them in the repository. On GitLab, `CI_JOB_TOKEN` can clone `tracking` when that project allows this project's job token. Otherwise set `TRACKING_CLONE_TOKEN`. GitHub always needs `TRACKING_CLONE_TOKEN`. Merge the tracking playbook to `main` before the first API tag that should deploy.
+`deploy-dev` reads the development vault and two SSH keys from CI variables and clones the public GitHub `tracking` repository anonymously by default. `TRACKING_CLONE_TOKEN` or `CI_JOB_TOKEN` is optional and is used only for a private/custom tracking repository. The scripts require `TRACKING_REPO_URL` and `TRACKING_REPOSITORY` to agree when both are set and otherwise default to `https://github.com/JalaU-Capstones/tracking.git`. Temporary `.env` and Vault/key files are mode `600` and removed by an exit trap.
 
 Development deployment image selection:
 

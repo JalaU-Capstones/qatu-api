@@ -311,7 +311,6 @@ jobs:
 
       - name: Recreate Development API
         env:
-          TRACKING_CLONE_TOKEN: ${{ secrets.TRACKING_CLONE_TOKEN }}
           DEV_VAULT_PASSWORD: ${{ secrets.DEV_VAULT_PASSWORD }}
           DEV_VAULT_YML: ${{ secrets.DEV_VAULT_YML }}
           DEV_TARGET_SSH_KEY: ${{ secrets.DEV_TARGET_SSH_KEY }}
