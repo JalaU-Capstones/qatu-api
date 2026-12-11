@@ -41,20 +41,25 @@ require_var PROD_TARGET_SSH_KEY
 require_var PROD_BASTION_SSH_KEY
 
 WORK="$(mktemp -d)"
-trap 'rm -rf "$WORK"' EXIT
+cleanup() {
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+umask 077
 git clone --depth 1 --branch "$TRACKING_REF" "$TRACKING_REPO_URL" "$WORK/tracking"
 
-install -d -m 700 "$HOME/.ssh"
-write_secret "$HOME/.ssh/qatu-bastion" "$PROD_BASTION_SSH_KEY"
-write_secret "$HOME/.ssh/qatu-target" "$PROD_TARGET_SSH_KEY"
-cat >"$HOME/.ssh/config" <<EOF
+install -d -m 700 "$WORK/.ssh"
+write_secret "$WORK/.ssh/qatu-bastion" "$PROD_BASTION_SSH_KEY"
+write_secret "$WORK/.ssh/qatu-target" "$PROD_TARGET_SSH_KEY"
+cat >"$WORK/.ssh/config" <<EOF
 Host $PROD_BASTION_HOST
   User $PROD_BASTION_USER
-  IdentityFile $HOME/.ssh/qatu-bastion
+  IdentityFile $WORK/.ssh/qatu-bastion
   IdentitiesOnly yes
   StrictHostKeyChecking accept-new
 EOF
-chmod 600 "$HOME/.ssh/config"
+chmod 600 "$WORK/.ssh/config"
+export ANSIBLE_SSH_ARGS="-F $WORK/.ssh/config"
 
 write_secret "$WORK/tracking/inventories/prod/group_vars/all/vault.yml" "$PROD_VAULT_YML"
 if [ -f "$PROD_VAULT_PASSWORD" ]; then
@@ -79,7 +84,7 @@ export TARGET_SSH_USER="$PROD_TARGET_SSH_USER"
 export BASTION_HOST="$PROD_BASTION_HOST"
 export BASTION_USER="$PROD_BASTION_USER"
 export PUBLIC_HOSTNAME="$PROD_PUBLIC_HOSTNAME"
-export USER_KEY_PATH="$HOME/.ssh/qatu-target"
+export USER_KEY_PATH="$WORK/.ssh/qatu-target"
 export API_IMAGE="$PROD_API_IMAGE"
 export API_IMAGE_VERSION="$PROD_API_IMAGE_VERSION"
 
@@ -96,12 +101,12 @@ TARGET_SSH_USER=$PROD_TARGET_SSH_USER
 BASTION_HOST=$PROD_BASTION_HOST
 BASTION_USER=$PROD_BASTION_USER
 PUBLIC_HOSTNAME=$PROD_PUBLIC_HOSTNAME
-USER_KEY_PATH=$HOME/.ssh/qatu-target
+USER_KEY_PATH=$WORK/.ssh/qatu-target
 API_IMAGE=$PROD_API_IMAGE
 API_IMAGE_VERSION=$PROD_API_IMAGE_VERSION
 EOF
 chmod 600 .env
 
-bash -c 'source scripts/load-env.sh && ansible-playbook \
+bash -c '. ./scripts/load-env.sh && ansible-playbook \
   -i inventories/prod/hosts.yml playbooks/deploy.yml \
   --vault-password-file "$1"' sh "$VAULT_PASS_FILE"

@@ -116,10 +116,11 @@ fi
 WORK="$(mktemp -d)"
 ASKPASS="$(mktemp)"
 cleanup() {
-  rm -f "$ASKPASS" "$HOME/.ssh/qatu-target" "$HOME/.ssh/qatu-bastion"
+  rm -f "$ASKPASS"
   rm -rf "$WORK"
 }
 trap cleanup EXIT
+umask 077
 
 if [ -n "${GIT_PASSWORD:-}" ]; then
   cat >"$ASKPASS" <<'EOF'
@@ -137,17 +138,18 @@ export GIT_TERMINAL_PROMPT=0
 printf 'Cloning tracking %s at %s\n' "$TRACKING_REPO_URL" "$TRACKING_REF"
 git clone --depth 1 --branch "$TRACKING_REF" "$TRACKING_REPO_URL" "$WORK/tracking"
 
-install -d -m 700 "$HOME/.ssh"
-write_secret "$HOME/.ssh/qatu-bastion" "$DEV_BASTION_SSH_KEY"
-write_secret "$HOME/.ssh/qatu-target" "$DEV_TARGET_SSH_KEY"
-cat >"$HOME/.ssh/config" <<EOF
+install -d -m 700 "$WORK/.ssh"
+write_secret "$WORK/.ssh/qatu-bastion" "$DEV_BASTION_SSH_KEY"
+write_secret "$WORK/.ssh/qatu-target" "$DEV_TARGET_SSH_KEY"
+cat >"$WORK/.ssh/config" <<EOF
 Host $DEV_BASTION_HOST
   User $DEV_BASTION_USER
-  IdentityFile $HOME/.ssh/qatu-bastion
+  IdentityFile $WORK/.ssh/qatu-bastion
   IdentitiesOnly yes
   StrictHostKeyChecking accept-new
 EOF
-chmod 600 "$HOME/.ssh/config"
+chmod 600 "$WORK/.ssh/config"
+export ANSIBLE_SSH_ARGS="-F $WORK/.ssh/config"
 
 write_secret "$WORK/tracking/inventories/dev/group_vars/all/vault.yml" "$DEV_VAULT_YML"
 if [ -f "$DEV_VAULT_PASSWORD" ]; then
@@ -163,7 +165,7 @@ export TARGET_SSH_USER="$DEV_TARGET_SSH_USER"
 export BASTION_HOST="$DEV_BASTION_HOST"
 export BASTION_USER="$DEV_BASTION_USER"
 export PUBLIC_HOSTNAME="$DEV_PUBLIC_HOSTNAME"
-export USER_KEY_PATH="$HOME/.ssh/qatu-target"
+export USER_KEY_PATH="$WORK/.ssh/qatu-target"
 export API_IMAGE="${DEV_IMAGE:-ghcr.io/jalau-capstones/qatu-api:${VERSION}}"
 export API_IMAGE_VERSION="${VERSION}"
 if [ -n "${DEV_FRONTEND_URL:-}" ]; then
@@ -188,13 +190,13 @@ TARGET_SSH_USER=$DEV_TARGET_SSH_USER
 BASTION_HOST=$DEV_BASTION_HOST
 BASTION_USER=$DEV_BASTION_USER
 PUBLIC_HOSTNAME=$DEV_PUBLIC_HOSTNAME
-USER_KEY_PATH=$HOME/.ssh/qatu-target
+USER_KEY_PATH=$WORK/.ssh/qatu-target
 API_IMAGE=$API_IMAGE
 API_IMAGE_VERSION=$API_IMAGE_VERSION
 EOF
 chmod 600 .env
 
-source scripts/load-env.sh
+. ./scripts/load-env.sh
 printf 'Recreating %s on the development host\n' "$API_IMAGE"
 ansible-playbook \
   -i inventories/dev/hosts.yml \
