@@ -41,11 +41,35 @@ require_var PROD_TARGET_SSH_KEY
 require_var PROD_BASTION_SSH_KEY
 
 WORK="$(mktemp -d)"
+ASKPASS="$(mktemp)"
 cleanup() {
+  rm -f "$ASKPASS"
   rm -rf "$WORK"
 }
 trap cleanup EXIT
 umask 077
+
+if [ -n "${TRACKING_CLONE_TOKEN:-}" ]; then
+  GIT_USERNAME="${TRACKING_CLONE_USERNAME:-oauth2}"
+  GIT_PASSWORD="$TRACKING_CLONE_TOKEN"
+elif [ -n "${CI_JOB_TOKEN:-}" ]; then
+  GIT_USERNAME=gitlab-ci-token
+  GIT_PASSWORD="$CI_JOB_TOKEN"
+fi
+
+if [ -n "${GIT_PASSWORD:-}" ]; then
+  cat >"$ASKPASS" <<'EOF'
+#!/bin/sh
+case "$1" in
+  *Username*) printf '%s\n' "$GIT_USERNAME" ;;
+  *) printf '%s\n' "$GIT_PASSWORD" ;;
+esac
+EOF
+  chmod 700 "$ASKPASS"
+  export GIT_USERNAME GIT_PASSWORD GIT_ASKPASS="$ASKPASS"
+fi
+export GIT_TERMINAL_PROMPT=0
+
 git clone --depth 1 --branch "$TRACKING_REF" "$TRACKING_REPO_URL" "$WORK/tracking"
 
 install -d -m 700 "$WORK/.ssh"
@@ -87,6 +111,7 @@ export PUBLIC_HOSTNAME="$PROD_PUBLIC_HOSTNAME"
 export USER_KEY_PATH="$WORK/.ssh/qatu-target"
 export API_IMAGE="$PROD_API_IMAGE"
 export API_IMAGE_VERSION="$PROD_API_IMAGE_VERSION"
+export DEPLOYMENT_SHA="${DEPLOYMENT_SHA:-${CI_COMMIT_SHA:-unknown}}"
 
 cd "$WORK/tracking"
 python3 -m pip install --user 'ansible>=9,<11'
@@ -104,6 +129,7 @@ PUBLIC_HOSTNAME=$PROD_PUBLIC_HOSTNAME
 USER_KEY_PATH=$WORK/.ssh/qatu-target
 API_IMAGE=$PROD_API_IMAGE
 API_IMAGE_VERSION=$PROD_API_IMAGE_VERSION
+DEPLOYMENT_SHA=$DEPLOYMENT_SHA
 EOF
 chmod 600 .env
 
