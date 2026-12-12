@@ -41,8 +41,22 @@ write_secret() {
   if [ -f "$value" ]; then
     cp "$value" "$dest"
   else
-    printf '%s\n' "$value" >"$dest"
+    case "$value" in
+      \"*\" ) value="${value#\"}"; value="${value%\"}" ;;
+      \'*\' ) value="${value#\'}"; value="${value%\'}" ;;
+    esac
+    case "$value" in
+      *'\\n'*)
+        printf '%b' "$value" >"$dest"
+        ;;
+      *)
+        printf '%s\n' "$value" >"$dest"
+        ;;
+    esac
   fi
+  chmod 600 "$dest"
+  sed 's/\r$//' "$dest" >"$dest.normalized"
+  mv "$dest.normalized" "$dest"
   chmod 600 "$dest"
 }
 
