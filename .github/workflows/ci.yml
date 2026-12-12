@@ -325,6 +325,8 @@ jobs:
           DEV_CORS_ALLOWED_ORIGINS: ${{ vars.DEV_CORS_ALLOWED_ORIGINS }}
           DEV_API_IMAGE: ${{ vars.DEV_API_IMAGE }}
           DEV_API_IMAGE_VERSION: ${{ vars.DEV_API_IMAGE_VERSION }}
+          API_HOST_PORT: ${{ vars.API_HOST_PORT || '5000' }}
+          API_INTERNAL_PORT: ${{ vars.API_INTERNAL_PORT || '3000' }}
           DEV_REGISTRY_REPOSITORY: ${{ vars.DEV_REGISTRY_REPOSITORY }}
           DEV_REGISTRY_HOST: ${{ vars.DEV_REGISTRY_HOST }}
           DEV_REGISTRY_TOKEN: ${{ secrets.DEV_REGISTRY_TOKEN }}

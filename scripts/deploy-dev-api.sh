@@ -168,6 +168,18 @@ export PUBLIC_HOSTNAME="$DEV_PUBLIC_HOSTNAME"
 export USER_KEY_PATH="$WORK/.ssh/qatu-target"
 export API_IMAGE="${DEV_IMAGE:-ghcr.io/jalau-capstones/qatu-api:${VERSION}}"
 export API_IMAGE_VERSION="${VERSION}"
+export API_HOST_PORT="${API_HOST_PORT:-5000}"
+export API_INTERNAL_PORT="${API_INTERNAL_PORT:-3000}"
+if ! printf '%s' "$API_HOST_PORT" | grep -Eq '^[0-9]+$' ||
+   [ "$API_HOST_PORT" -lt 1 ] || [ "$API_HOST_PORT" -gt 65535 ]; then
+  printf 'API_HOST_PORT must be a valid port number, got: %s\n' "$API_HOST_PORT" >&2
+  exit 1
+fi
+if ! printf '%s' "$API_INTERNAL_PORT" | grep -Eq '^[0-9]+$' ||
+   [ "$API_INTERNAL_PORT" -lt 1 ] || [ "$API_INTERNAL_PORT" -gt 65535 ]; then
+  printf 'API_INTERNAL_PORT must be a valid port number, got: %s\n' "$API_INTERNAL_PORT" >&2
+  exit 1
+fi
 if [ -n "${DEV_FRONTEND_URL:-}" ]; then
   export FRONTEND_URL="$DEV_FRONTEND_URL"
 fi
@@ -193,6 +205,8 @@ PUBLIC_HOSTNAME=$DEV_PUBLIC_HOSTNAME
 USER_KEY_PATH=$WORK/.ssh/qatu-target
 API_IMAGE=$API_IMAGE
 API_IMAGE_VERSION=$API_IMAGE_VERSION
+API_HOST_PORT=$API_HOST_PORT
+API_INTERNAL_PORT=$API_INTERNAL_PORT
 EOF
 chmod 600 .env
 
