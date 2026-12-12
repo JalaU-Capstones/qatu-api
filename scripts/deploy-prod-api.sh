@@ -175,6 +175,7 @@ export DEPLOYMENT_SHA="${DEPLOYMENT_SHA:-${CI_COMMIT_SHA:-unknown}}"
 
 cd "$WORK/tracking"
 python3 -m pip install --user 'ansible>=9,<11'
+export PATH="$HOME/.local/bin:$PATH"
 ansible-galaxy collection install -r requirements.yml -p collections
 export ANSIBLE_CONFIG="$WORK/tracking/ansible.cfg"
 export ANSIBLE_COLLECTIONS_PATH="$WORK/tracking/collections"
