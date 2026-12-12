@@ -17,6 +17,24 @@ require_var() {
   fi
 }
 
+trim() {
+  printf '%s' "$1" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'
+}
+
+resolve_ci_alias() {
+  primary="$1"
+  alias="$2"
+  eval "primary_value=\${$primary:-}"
+  eval "alias_value=\${$alias:-}"
+  primary_value="$(trim "$primary_value")"
+  alias_value="$(trim "$alias_value")"
+  if [ -n "$primary_value" ]; then
+    printf '%s' "$primary_value"
+  elif [ -n "$alias_value" ]; then
+    printf '%s' "$alias_value"
+  fi
+}
+
 write_secret() {
   dest="$1"
   value="$2"
@@ -27,6 +45,9 @@ write_secret() {
   fi
   chmod 600 "$dest"
 }
+
+PROD_API_IMAGE="$(resolve_ci_alias PROD_API_IMAGE API_IMAGE)"
+PROD_API_IMAGE_VERSION="$(resolve_ci_alias PROD_API_IMAGE_VERSION API_IMAGE_VERSION)"
 
 require_var PROD_TARGET_HOST_IP
 require_var PROD_TARGET_SSH_USER
@@ -39,6 +60,54 @@ require_var PROD_VAULT_PASSWORD
 require_var PROD_VAULT_YML
 require_var PROD_TARGET_SSH_KEY
 require_var PROD_BASTION_SSH_KEY
+
+if [ -z "$PROD_API_IMAGE" ]; then
+  printf 'Missing required variable: PROD_API_IMAGE (or API_IMAGE alias)\n' >&2
+  exit 1
+fi
+if [ -z "$PROD_API_IMAGE_VERSION" ]; then
+  printf 'Missing required variable: PROD_API_IMAGE_VERSION (or API_IMAGE_VERSION alias)\n' >&2
+  exit 1
+fi
+if ! printf '%s\n' "$PROD_API_IMAGE_VERSION" | grep -Eq '^LTS-[0-9]+\.[0-9]+\.[0-9]+$'; then
+  printf 'Production version must use approved LTS-X.Y.Z, got: %s\n' "$PROD_API_IMAGE_VERSION" >&2
+  exit 1
+fi
+
+IMAGE_REF="$PROD_API_IMAGE"
+case "$IMAGE_REF" in
+  *@*)
+    IMAGE_WITHOUT_DIGEST="${IMAGE_REF%%@*}"
+    DIGEST="${IMAGE_REF#*@}"
+    if [ "$DIGEST" = "$IMAGE_REF" ] ||
+       ! printf '%s\n' "$DIGEST" | grep -Eq '^sha256:[0-9A-Fa-f]{64}$'; then
+      printf 'Production image digest is invalid: %s\n' "$PROD_API_IMAGE" >&2
+      exit 1
+    fi
+    ;;
+  *)
+    IMAGE_WITHOUT_DIGEST="$IMAGE_REF"
+    ;;
+esac
+
+IMAGE_LAST="${IMAGE_WITHOUT_DIGEST##*/}"
+case "$IMAGE_LAST" in
+  *:*) IMAGE_TAG="${IMAGE_LAST##*:}" ;;
+  *) IMAGE_TAG="" ;;
+esac
+
+if [ -z "$IMAGE_TAG" ]; then
+  printf 'Production image must include an explicit LTS-X.Y.Z tag: %s\n' "$PROD_API_IMAGE" >&2
+  exit 1
+fi
+if ! printf '%s\n' "$IMAGE_TAG" | grep -Eq '^LTS-[0-9]+\.[0-9]+\.[0-9]+$'; then
+  printf 'Production image tag must use approved LTS-X.Y.Z, got: %s\n' "$IMAGE_TAG" >&2
+  exit 1
+fi
+if [ "$IMAGE_TAG" != "$PROD_API_IMAGE_VERSION" ]; then
+  printf 'Production image tag %s and PROD_API_IMAGE_VERSION %s disagree.\n' "$IMAGE_TAG" "$PROD_API_IMAGE_VERSION" >&2
+  exit 1
+fi
 
 WORK="$(mktemp -d)"
 ASKPASS="$(mktemp)"
@@ -94,15 +163,6 @@ else
   chmod 600 "$VAULT_PASS_FILE"
 fi
 
-if ! printf '%s\n' "$PROD_API_IMAGE_VERSION" | grep -Eq '^LTS-[0-9]+\.[0-9]+\.[0-9]+$'; then
-  printf 'Production version must use approved LTS-X.Y.Z, got: %s\n' "$PROD_API_IMAGE_VERSION" >&2
-  exit 1
-fi
-if [ "${PROD_API_IMAGE##*:}" != "$PROD_API_IMAGE_VERSION" ]; then
-  printf 'Production image tag and PROD_API_IMAGE_VERSION disagree.\n' >&2
-  exit 1
-fi
-
 export TARGET_HOST_IP="$PROD_TARGET_HOST_IP"
 export TARGET_SSH_USER="$PROD_TARGET_SSH_USER"
 export BASTION_HOST="$PROD_BASTION_HOST"
@@ -134,5 +194,5 @@ EOF
 chmod 600 .env
 
 bash -c '. ./scripts/load-env.sh && ansible-playbook \
-  -i inventories/prod/hosts.yml playbooks/deploy.yml \
+  -i inventories/prod/hosts.yml playbooks/deploy-prod-api.yml \
   --vault-password-file "$1"' sh "$VAULT_PASS_FILE"
