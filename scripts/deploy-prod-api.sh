@@ -72,13 +72,36 @@ PY
 PROD_API_IMAGE="$(resolve_ci_alias PROD_API_IMAGE API_IMAGE)"
 PROD_API_IMAGE_VERSION="$(resolve_ci_alias PROD_API_IMAGE_VERSION API_IMAGE_VERSION)"
 
+resolve_latest_lts_tag() {
+  repository="${PROD_REGISTRY_REPOSITORY:-ghcr.io/jalau-capstones/qatu-api}"
+  token_url="https://ghcr.io/token?service=ghcr.io&scope=repository:jalau-capstones/qatu-api:pull"
+  if [ "$repository" != "ghcr.io/jalau-capstones/qatu-api" ]; then
+    printf 'Missing optional PROD_API_IMAGE; dynamic resolution is currently available for GHCR repository %s\n' "$repository" >&2
+    return 1
+  fi
+  token="$(curl -fsS "$token_url" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
+  curl -fsS \
+    -H "Authorization: Bearer $token" \
+    "https://ghcr.io/v2/jalau-capstones/qatu-api/tags/list?n=1000" |
+    python3 -c 'import json,re,sys; tags=json.load(sys.stdin).get("tags",[]); print("\n".join(sorted((t for t in tags if re.fullmatch(r"LTS-[0-9]+\.[0-9]+\.[0-9]+",t)), key=lambda t: tuple(map(int,t[4:].split("."))))[-1])'
+}
+
+if [ -z "$PROD_API_IMAGE" ] && [ -z "$PROD_API_IMAGE_VERSION" ]; then
+  latest_tag="$(resolve_latest_lts_tag)"
+  PROD_API_IMAGE_VERSION="$latest_tag"
+  PROD_API_IMAGE="${PROD_REGISTRY_REPOSITORY:-ghcr.io/jalau-capstones/qatu-api}:$latest_tag"
+elif [ -n "$PROD_API_IMAGE" ] && [ -z "$PROD_API_IMAGE_VERSION" ]; then
+  image_name="${PROD_API_IMAGE%%@*}"
+  PROD_API_IMAGE_VERSION="${image_name##*:}"
+elif [ -z "$PROD_API_IMAGE" ] && [ -n "$PROD_API_IMAGE_VERSION" ]; then
+  PROD_API_IMAGE="${PROD_REGISTRY_REPOSITORY:-ghcr.io/jalau-capstones/qatu-api}:$PROD_API_IMAGE_VERSION"
+fi
+
 require_var PROD_TARGET_HOST_IP
 require_var PROD_TARGET_SSH_USER
 require_var PROD_BASTION_HOST
 require_var PROD_BASTION_USER
 require_var PROD_PUBLIC_HOSTNAME
-require_var PROD_API_IMAGE
-require_var PROD_API_IMAGE_VERSION
 require_var PROD_VAULT_PASSWORD
 require_var PROD_VAULT_YML
 require_var PROD_TARGET_SSH_KEY

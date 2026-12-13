@@ -67,7 +67,7 @@ describe('PublishProductUseCase (integration, real PostgreSQL)', { timeout: 30_0
 
   afterAll(async () => {
     await database?.close();
-  });
+  }, 120_000);
 
   beforeEach(async () => {
     await sequelize.query('delete from public.products;');

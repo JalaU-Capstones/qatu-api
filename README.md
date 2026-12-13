@@ -165,13 +165,20 @@ topology, container health checks, and CI image publishing.
 
 `deploy-prod` is separate from the Development recreate flow:
 
-1. The production image must be an explicit matching `LTS-X.Y.Z` pair.
-2. `playbooks/deploy.yml` deploys the inactive `qatu-api-blue` or
-   `qatu-api-green` slot while keeping the active slot serving.
-3. Docker state and in-container `/health` must pass before routing changes.
-4. `qatu-lb` configuration passes `nginx -t`, reloads, and is health-checked.
-5. Slot and release metadata remain under
-   `/opt/qatu/api/blue-green-state/`; use the rollback playbook to switch back.
+1. `PROD_API_IMAGE` / `PROD_API_IMAGE_VERSION` are optional. When omitted,
+   `deploy-prod-api.sh` queries GHCR and selects the highest published
+   `LTS-X.Y.Z` tag.
+2. `qatu-api-green` stages the exact target on `5001:3000` while
+   `qatu-api-blue` remains live on `5000:3000`.
+3. Docker `running healthy`, in-container `/health`, and optional reference
+   seeding must pass before `qatu-lb` switches to Green.
+4. Blue is stopped, removed, recreated with the exact validated image on
+   `5000:3000`, and health-checked; LB is then switched back to Blue.
+5. Green is removed. Blue owns `5000` and
+   `/opt/qatu/api/blue-green-state/active-slot` records `blue`.
+
+Production never uses `latest`, `DEV-*`, or `v*`. Explicit image and version
+values must use the same `LTS-X.Y.Z` tag.
 
 Local validation for both strategies is:
 
@@ -322,7 +329,9 @@ Development deployment image selection:
    Registry/authentication/rate-limit errors and a missing tag stop the deploy.
 
 Production deployment never falls back to `latest`, `DEV-*`, or `v*`.
-`PROD_API_IMAGE` and `PROD_API_IMAGE_VERSION` are mandatory and must both use
+`PROD_API_IMAGE` and `PROD_API_IMAGE_VERSION` are optional explicit overrides.
+When omitted together, deploy-prod queries GHCR and chooses the highest
+published `LTS-X.Y.Z` tag. If one or both are provided, they must resolve to
 the same approved `LTS-X.Y.Z` tag.
 
 ### Image tags

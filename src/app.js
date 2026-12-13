@@ -110,6 +110,9 @@ export function createApp({
   app.get('/health', (req, res) => {
     res.json({ status: 'ok' });
   });
+  app.get('/v1/health', (req, res) => {
+    res.json({ status: 'ok' });
+  });
 
   // CSRF Protection (verifies X-CSRF-Token on mutating requests that authenticate via cookies)
   app.use(csrfMiddleware);

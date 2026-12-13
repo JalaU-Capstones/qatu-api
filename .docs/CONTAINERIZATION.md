@@ -70,13 +70,17 @@ shared `qatu-net`.
 
 The tracking deployment role creates `qatu-api-blue` and `qatu-api-green` on
 `qatu-net`. It reads the active slot from
-`/opt/qatu/api/blue-green-state/active-slot`, deploys the exact retained
-`LTS-X.Y.Z` image to the inactive slot, and validates Docker health plus
-`/health` from inside the candidate. No LB reload occurs before every check
-passes. After validation, the role records the candidate as active and the
-reverse-proxy role validates `nginx -t`, atomically replaces the rendered
-configuration, and reloads `qatu-lb`. The prior slot, container, image, and
-release metadata remain available for rollback.
+`/opt/qatu/api/blue-green-state/active-slot`. The target image is staged in
+`qatu-api-green` on `5001:3000`, while `qatu-api-blue` remains live on
+`5000:3000`. The candidate must report Docker `running healthy` and pass
+`GET http://127.0.0.1:3000/health` plus optional reference seeding. `qatu-lb`
+then temporarily routes to Green after `nginx -t` and reload. Old Blue is
+removed, the exact validated image is recreated as Blue on `5000:3000`, and LB
+is switched back to Blue. Green is removed after final health succeeds.
+
+If `PROD_API_IMAGE` and `PROD_API_IMAGE_VERSION` are unset, the deployment
+script queries GHCR, finds every `LTS-X.Y.Z` tag, semantically sorts it, and
+uses the highest published tag. Explicit pin pairs must be exact and agree.
 
 ## Environment reference
 
