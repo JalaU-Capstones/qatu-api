@@ -37,6 +37,7 @@ before_script:
 compile:
   stage: compile
   script:
+    - sh scripts/check-commit-msg.sh
     - echo "── ESLint (JS syntax + rules) ──"
     - pnpm lint
     - echo "── Prettier format check ──"
