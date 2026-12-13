@@ -23,6 +23,18 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Reject Co-authored-by commit trailers
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git log --format=%B "${{ github.event.pull_request.base.sha }}..HEAD" > commit-msg.txt
+          else
+            git log -1 --format=%B > commit-msg.txt
+          fi
+          sh scripts/check-commit-msg.sh commit-msg.txt
+          rm -f commit-msg.txt
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
