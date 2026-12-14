@@ -13,6 +13,7 @@ All notable changes to Qatu API will be documented in this file.
 - Added duplicate `green`/`blue` release guards, explicit `DEPLOY_FORCE`
   opt-in, cold-start Blue establishment, and development `NODE_ENV=development`.
 - Documented the shared API/client Blue/Green release and rollback flow.
+- Added explicit `LTS_RESYNC=true` promotion repair for stale matching release tags.
 
 ## v3.4.1 - 2026-12-14
 
