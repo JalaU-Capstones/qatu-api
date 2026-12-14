@@ -4,6 +4,8 @@ All notable changes to Qatu API will be documented in this file.
 
 ## [Unreleased]
 
+## v3.4.1 - 2026-12-14
+
 ### CI/CD
 
 - Hardened production deployment image selection and SSH credential handling,
