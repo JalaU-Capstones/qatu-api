@@ -377,7 +377,7 @@ promote:
 deploy-prod:
   stage: deploy-prod
   image: python:3.12-slim
-  timeout: 30m
+  timeout: 1h
   before_script: []
   variables:
     TRACKING_REF: main
