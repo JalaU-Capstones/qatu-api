@@ -1,20 +1,19 @@
-const aiCoauthors = [
-  'Co-authored-by: Copilot',
-  'Co-authored-by: Cursor',
-  'Co-authored-by: Claude',
-  'Co-authored-by: ChatGPT',
-];
+const explicitAiCoauthor = /Co-authored-by:.*(Copilot|Cursor|Claude|ChatGPT)/i;
+const genericCoauthor = /^\s*Co-authored-by:\s*.+$/im;
 
-function noAiCoAuthor(parsed) {
+function noCoAuthorTrailer(parsed) {
   const text = [parsed.raw, parsed.header, parsed.body, parsed.footer].filter(Boolean).join('\n');
-  const found = aiCoauthors.some((pattern) => text.includes(pattern));
-  return [!found, 'AI co-author trailers are not allowed'];
+  const found = explicitAiCoauthor.test(text) || genericCoauthor.test(text);
+  return [
+    !found,
+    'Co-authored-by trailers are not allowed (Copilot, Cursor, Claude, ChatGPT, or any other identity)',
+  ];
 }
 
 export default {
   extends: ['@commitlint/config-conventional'],
-  plugins: [{ rules: { 'no-ai-co-author': noAiCoAuthor } }],
+  plugins: [{ rules: { 'no-co-author-trailer': noCoAuthorTrailer } }],
   rules: {
-    'no-ai-co-author': [2, 'always'],
+    'no-co-author-trailer': [2, 'always'],
   },
 };

@@ -19,6 +19,13 @@ Qatu (Quechua word for "store") is an online digital marketplace where sellers c
 - An exact git tag `vX.Y.Z` deploys `DEV-X.Y.Z` to development with Ansible Recreate. Production is deployed automatically after migrate/acceptance/promotion gates with the tracking Blue/Green playbook.
 - Production CD is Blue/Green: `qatu-api-blue` and `qatu-api-green` are deployed one at a time, the inactive slot is validated, and `qatu-lb` switches only after success. GitLab and GitHub CD both run migrate -> acceptance -> promote -> deploy-prod in strict order.
 
+## Commit Message Governance
+
+- Commits must not contain `Co-authored-by:` trailers, regardless of the author identity.
+- Enable the hook once per clone: `git config core.hooksPath .githooks`.
+- The hook runs `scripts/check-commit-msg.sh`; both CI platforms run the same script in the `compile` job, so `git commit --no-verify` does not bypass enforcement.
+- See [ADR-037: Commit Trailer Governance](https://github.com/JalaU-Capstones/grupo-2.wiki/blob/main/ADR-037-Commit-Trailer-Governance.md).
+
 ## Tech Stack
 
 - **Language:** JavaScript (Node.js)

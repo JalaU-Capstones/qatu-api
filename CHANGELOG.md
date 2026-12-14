@@ -4,6 +4,18 @@ All notable changes to Qatu API will be documented in this file.
 
 ## [Unreleased]
 
+## v3.4.1 - 2026-12-14
+
+### CI/CD
+
+- Hardened production deployment image selection and SSH credential handling,
+  and added authenticated tracking-repository access.
+- Corrected Development API host and internal-port configuration.
+
+### Fixes
+
+- Added the `/v1/health` endpoint as an alias for `/health`.
+
 ## v3.4.0 - 2026-12-11
 
 ### CI/CD
