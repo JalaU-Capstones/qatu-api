@@ -4,6 +4,16 @@ All notable changes to Qatu API will be documented in this file.
 
 ## [Unreleased]
 
+## v3.4.2 - 2026-12-14
+
+### CI/CD
+
+- Added bounded production smoke retries and target-host smoke execution to
+  prevent GitHub/GitLab deploy jobs from stalling.
+- Added duplicate `green`/`blue` release guards, explicit `DEPLOY_FORCE`
+  opt-in, cold-start Blue establishment, and development `NODE_ENV=development`.
+- Documented the shared API/client Blue/Green release and rollback flow.
+
 ## v3.4.1 - 2026-12-14
 
 ### CI/CD
