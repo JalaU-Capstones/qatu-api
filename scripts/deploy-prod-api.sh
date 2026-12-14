@@ -79,8 +79,8 @@ resolve_latest_lts_tag() {
     printf 'Missing optional PROD_API_IMAGE; dynamic resolution is currently available for GHCR repository %s\n' "$repository" >&2
     return 1
   fi
-  token="$(curl -fsS "$token_url" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
-  curl -fsS \
+  token="$(curl --fail --silent --show-error --max-time 10 "$token_url" | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])')"
+  curl --fail --silent --show-error --max-time 20 \
     -H "Authorization: Bearer $token" \
     "https://ghcr.io/v2/jalau-capstones/qatu-api/tags/list?n=1000" |
     python3 -c 'import json,re,sys; tags=json.load(sys.stdin).get("tags",[]); print("\n".join(sorted((t for t in tags if re.fullmatch(r"LTS-[0-9]+\.[0-9]+\.[0-9]+",t)), key=lambda t: tuple(map(int,t[4:].split("."))))[-1])'
@@ -218,9 +218,12 @@ export USER_KEY_PATH="$WORK/.ssh/qatu-target"
 export API_IMAGE="$PROD_API_IMAGE"
 export API_IMAGE_VERSION="$PROD_API_IMAGE_VERSION"
 export DEPLOYMENT_SHA="${DEPLOYMENT_SHA:-${CI_COMMIT_SHA:-unknown}}"
+export DEPLOY_FORCE="${DEPLOY_FORCE:-false}"
 
 cd "$WORK/tracking"
-python3 -m pip install --user 'ansible>=9,<11'
+if ! command -v ansible-playbook >/dev/null 2>&1; then
+  python3 -m pip install --user 'ansible>=9,<11'
+fi
 export PATH="$HOME/.local/bin:$PATH"
 ansible-galaxy collection install -r requirements.yml -p collections
 export ANSIBLE_CONFIG="$WORK/tracking/ansible.cfg"
@@ -237,6 +240,7 @@ USER_KEY_PATH=$WORK/.ssh/qatu-target
 API_IMAGE=$PROD_API_IMAGE
 API_IMAGE_VERSION=$PROD_API_IMAGE_VERSION
 DEPLOYMENT_SHA=$DEPLOYMENT_SHA
+DEPLOY_FORCE=$DEPLOY_FORCE
 EOF
 chmod 600 .env
 
