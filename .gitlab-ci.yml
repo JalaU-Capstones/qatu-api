@@ -361,6 +361,7 @@ promote:
     GITLAB_REGISTRY_USER: $CI_REGISTRY_USER
     GITLAB_REGISTRY_PASSWORD: $CI_REGISTRY_PASSWORD
     GITLAB_IMAGE: $CI_REGISTRY_IMAGE
+    LTS_RESYNC: 'true'
   before_script: []
   script:
     - sh scripts/promote-lts.sh

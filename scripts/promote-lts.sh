@@ -6,7 +6,7 @@
 # Required env: GITLAB_IMAGE, GITLAB_REGISTRY_USER, GITLAB_REGISTRY_PASSWORD,
 #               GHCR_USERNAME, GHCR_TOKEN.
 # Optional: VERSION (defaults to package.json), GITLAB_REGISTRY, GHCR_IMAGE,
-#           LTS_OUTAGE_NOTE.
+#           LTS_OUTAGE_NOTE, LTS_RESYNC.
 # LTS_OUTAGE_NOTE does not check the other CI. Set it only when both providers
 # already passed this commit and one is down. Record the status page and time.
 set -eu
@@ -130,6 +130,11 @@ promote_one() {
   fi
 
   if [ -n "$current" ] && [ "$current" != "$SOURCE_DIGEST" ]; then
+    if [ "${LTS_RESYNC:-false}" = "true" ]; then
+      printf 'LTS resync authorized: moving %s from %s to %s\n' "$target" "$current" "$SOURCE_DIGEST"
+      docker buildx imagetools create --prefer-index=false --tag "$target" "$SOURCE"
+      return 0
+    fi
     printf 'Refusing to move %s from %s to %s\n' "$target" "$current" "$SOURCE_DIGEST" >&2
     exit 1
   fi
