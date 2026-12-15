@@ -19,6 +19,8 @@ export const AUDIT_ACTIONS = Object.freeze({
   ACCOUNT_PROFILE_UPDATED: 'account.profile.updated',
   ACCOUNT_AVATAR_UPLOADED: 'account.avatar.uploaded',
   SELLER_APPLICATION_SUBMITTED: 'seller_application.submitted',
+  PASSWORD_RESET_REQUESTED: 'password_reset.requested',
+  PASSWORD_RESET_COMPLETED: 'password_reset.completed',
   BUSINESS_RESOURCE_CHANGED: 'business.resource.changed',
   ORDER_CREATED: 'order.created',
   ORDER_STATUS_CHANGED: 'order.status.changed',
@@ -51,6 +53,8 @@ export const AUDIT_EVENT_CATALOG = Object.freeze({
     AUDIT_ACTIONS.ACCOUNT_PROFILE_UPDATED,
     AUDIT_ACTIONS.ACCOUNT_AVATAR_UPLOADED,
     AUDIT_ACTIONS.SELLER_APPLICATION_SUBMITTED,
+    AUDIT_ACTIONS.PASSWORD_RESET_REQUESTED,
+    AUDIT_ACTIONS.PASSWORD_RESET_COMPLETED,
   ]),
   [AUDIT_EVENT_TYPES.BUSINESS_STATE]: Object.freeze([
     AUDIT_ACTIONS.BUSINESS_RESOURCE_CHANGED,

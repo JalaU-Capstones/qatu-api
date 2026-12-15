@@ -306,7 +306,7 @@ describe('AuthController', () => {
         accessToken: 'old-atk',
         refreshToken: 'old-rtk',
       });
-      expect(res.clearCookie).toHaveBeenCalledTimes(3);
+      expect(res.clearCookie).toHaveBeenCalledTimes(4);
       expect(res.status).toHaveBeenCalledWith(204);
       expect(res.send).toHaveBeenCalled();
     });
@@ -317,7 +317,7 @@ describe('AuthController', () => {
 
       await controller.logout(req, res, next);
 
-      expect(res.clearCookie).toHaveBeenCalledTimes(3);
+      expect(res.clearCookie).toHaveBeenCalledTimes(4);
       expect(res.status).toHaveBeenCalledWith(204);
       expect(res.send).toHaveBeenCalled();
       expect(next).not.toHaveBeenCalled();
@@ -330,7 +330,7 @@ describe('AuthController', () => {
 
       await unconfigured.logout(req, res, next);
 
-      expect(res.clearCookie).toHaveBeenCalledTimes(3);
+      expect(res.clearCookie).toHaveBeenCalledTimes(4);
       expect(res.status).toHaveBeenCalledWith(204);
       expect(res.send).toHaveBeenCalled();
     });

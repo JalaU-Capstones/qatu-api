@@ -8,6 +8,12 @@ import { env } from '../config/env.js';
 export const COOKIE_ACCESS_TOKEN = 'access_token';
 export const COOKIE_REFRESH_TOKEN = 'refresh_token';
 export const COOKIE_CSRF_TOKEN = 'csrf_token';
+/**
+ * Scopes the session to the password-recovery screen (ADR-022). While this
+ * cookie is present, `authMiddleware` rejects every authenticated endpoint
+ * except `POST /v1/auth/reset-password`.
+ */
+export const COOKIE_RECOVERY_MODE = 'recovery_mode';
 
 /**
  * Max-Age in milliseconds. Matches the Supabase Auth TTLs (ADR-012):
@@ -84,9 +90,26 @@ export function setSessionCookies(res, { accessToken, refreshToken, csrfToken })
 }
 
 /**
- * Clears the three session cookies (idempotent — safe to call even when
- * cookies are absent). Matches the Set-Cookie: <name>=; Max-Age=0 pattern
- * documented in `paths/auth.yaml#/logout`.
+ * Sets the short-lived `recovery_mode` marker cookie after a successful
+ * recovery exchange. HttpOnly + SameSite=Strict + Path=/ (Secure in
+ * production) so it cannot be read or forged by browser scripts.
+ *
+ * @param {import('express').Response} res
+ */
+export function setRecoveryModeCookie(res) {
+  const base = baseCookieOptions();
+
+  res.cookie(COOKIE_RECOVERY_MODE, '1', {
+    ...base,
+    httpOnly: true,
+    maxAge: ACCESS_TOKEN_TTL_MS,
+  });
+}
+
+/**
+ * Clears the three session cookies and the recovery-mode marker (idempotent —
+ * safe to call even when cookies are absent). Matches the
+ * `Set-Cookie: <name>=; Max-Age=0` pattern documented in `paths/auth.yaml`.
  *
  * @param {import('express').Response} res
  */
@@ -96,6 +119,7 @@ export function clearSessionCookies(res) {
   res.clearCookie(COOKIE_ACCESS_TOKEN, { ...base, httpOnly: true });
   res.clearCookie(COOKIE_REFRESH_TOKEN, { ...base, httpOnly: true });
   res.clearCookie(COOKIE_CSRF_TOKEN, { ...base, httpOnly: false });
+  res.clearCookie(COOKIE_RECOVERY_MODE, { ...base, httpOnly: true });
 }
 
 /**
@@ -127,4 +151,18 @@ export function getRefreshTokenFromCookies(req) {
  */
 export function getCsrfTokenFromCookies(req) {
   return req?.cookies?.csrf_token || null;
+}
+
+/**
+ * Returns `true` when the request carries the `recovery_mode` marker cookie.
+ *
+ * @param {import('express').Request} req
+ * @returns {boolean}
+ */
+export function isRecoveryModeSession(req) {
+  const cookies = req?.cookies;
+  if (!cookies || typeof cookies !== 'object') return false;
+  // Literal access (not bracket notation) keeps the cookie name aligned with
+  // COOKIE_RECOVERY_MODE while avoiding dynamic object-injection warnings.
+  return cookies.recovery_mode === '1';
 }

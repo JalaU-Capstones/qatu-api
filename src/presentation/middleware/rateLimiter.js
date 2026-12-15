@@ -9,6 +9,8 @@ export const RATE_LIMITS = Object.freeze({
   AUTHENTICATED_MAX: 1000,
   REFRESH_WINDOW_MS: 60 * 1000,
   REFRESH_MAX: 100,
+  FORGOT_PASSWORD_WINDOW_MS: 15 * 60 * 1000,
+  FORGOT_PASSWORD_MAX: 5,
 });
 
 function buildRateLimitMessage(message) {
@@ -61,8 +63,22 @@ export function createAuthLimiter() {
       req.path === '/refresh' ||
       req.path === '/me' ||
       req.path === '/password' ||
-      req.path === '/oauth/exchange',
+      req.path === '/oauth/exchange' ||
+      req.path === '/forgot-password',
     message: 'Too many authentication requests from this IP. Please try again after 1 minute.',
+  });
+}
+
+/**
+ * Dedicated limiter for POST /v1/auth/forgot-password (ADR-022): 5 requests per
+ * 15 minutes per IP. Prevents email bombing and reduces enumeration probing
+ * without affecting the shared auth budget.
+ */
+export function createForgotPasswordLimiter() {
+  return createRateLimiter({
+    windowMs: RATE_LIMITS.FORGOT_PASSWORD_WINDOW_MS,
+    max: RATE_LIMITS.FORGOT_PASSWORD_MAX,
+    message: 'Too many password recovery requests. Please try again later.',
   });
 }
 

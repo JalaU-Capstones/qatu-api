@@ -34,4 +34,39 @@ export class IAuthService {
   async emailExists(email) {
     throw new Error(`Method not implemented with ${email}`);
   }
+
+  /**
+   * Requests a Supabase password recovery email. Implementations MUST NOT
+   * reveal whether the email is registered (ADR-022 anti-enumeration rule).
+   *
+   * @param {string} email
+   * @returns {Promise<{ success: boolean }>}
+   */
+  async requestPasswordRecovery(email) {
+    throw new Error(`Method not implemented with ${email}`);
+  }
+
+  /**
+   * Verifies a one-time Supabase recovery credential server-side and returns
+   * the resulting session so the presentation layer can set HttpOnly cookies.
+   *
+   * @param {Object} params
+   * @param {string} params.tokenHash
+   * @param {'recovery'} [params.type='recovery']
+   * @returns {Promise<{ accessToken: string, refreshToken: string, user: { id: string, email: string|null } }>}
+   */
+  async verifyRecoveryToken(params) {
+    throw new Error(`Method not implemented with ${params?.type}`);
+  }
+
+  /**
+   * Updates a user's password using the Supabase admin API.
+   *
+   * @param {string} userId
+   * @param {string} newPassword
+   * @returns {Promise<{ success: boolean }>}
+   */
+  async updateUserPassword(userId, newPassword) {
+    throw new Error(`Method not implemented for user ${userId} (${typeof newPassword})`);
+  }
 }

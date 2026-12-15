@@ -1,14 +1,24 @@
 import { IAuthService } from '../../application/ports/IAuthService.js';
 import { ROLES } from '../../domain/constants/roles.js';
+import { env } from '../config/env.js';
+
+const DEFAULT_FRONTEND_URL = 'http://localhost:5173';
+
+function buildRecoveryRedirect(frontendUrl) {
+  const base = (frontendUrl || DEFAULT_FRONTEND_URL).replace(/\/+$/, '');
+  return `${base}/reset-password`;
+}
 
 export class SupabaseAuthService extends IAuthService {
   /**
    * @param {Object} [options]
    * @param {import('@supabase/supabase-js').SupabaseClient} [options.client]
+   * @param {string} [options.frontendUrl] Canonical frontend origin (ADR-022/SP-35).
    */
-  constructor({ client } = {}) {
+  constructor({ client, frontendUrl } = {}) {
     super();
     this.client = client;
+    this.frontendUrl = frontendUrl || env?.FRONTEND_URL || DEFAULT_FRONTEND_URL;
   }
 
   /**
@@ -293,6 +303,133 @@ export class SupabaseAuthService extends IAuthService {
     }
 
     return false;
+  }
+
+  /**
+   * Requests a Supabase password recovery email (ADR-022).
+   *
+   * The redirect is always derived from the configured `FRONTEND_URL`; request
+   * input can never override it. Supabase must also allowlist the exact
+   * `/reset-password` route for the corresponding environment (SP-35).
+   *
+   * @param {string} email
+   * @returns {Promise<{ success: boolean }>}
+   * @throws {Error & { code: string, statusCode: number }} generic failure
+   */
+  async requestPasswordRecovery(email) {
+    if (!this.client) {
+      throw new Error('Supabase client not initialized');
+    }
+    if (!email || typeof email !== 'string') {
+      const err = new Error('Email is required');
+      err.code = 'INVALID_REQUEST';
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const { error } = await this.client.auth.resetPasswordForEmail(email, {
+      redirectTo: buildRecoveryRedirect(this.frontendUrl),
+    });
+
+    if (error) {
+      // Deliberately generic: callers must not learn whether the address exists.
+      const err = new Error('Password recovery request failed');
+      err.code = 'PASSWORD_RECOVERY_REQUEST_FAILED';
+      err.statusCode = 500;
+      throw err;
+    }
+
+    return { success: true };
+  }
+
+  /**
+   * Verifies a one-time Supabase recovery credential server-side.
+   *
+   * The raw credential is never logged, persisted, or returned to clients —
+   * only the resulting session tokens are handed to the presentation layer so
+   * it can set HttpOnly cookies (ADR-022).
+   *
+   * @param {Object} params
+   * @param {string} params.tokenHash
+   * @param {'recovery'} [params.type='recovery']
+   * @returns {Promise<{ accessToken: string, refreshToken: string, user: { id: string, email: string|null } }>}
+   * @throws {Error & { code: string, statusCode: number }}
+   */
+  async verifyRecoveryToken({ tokenHash, type = 'recovery' } = {}) {
+    if (!this.client) {
+      throw new Error('Supabase client not initialized');
+    }
+
+    if (!tokenHash || typeof tokenHash !== 'string') {
+      const err = new Error('Invalid or expired recovery token');
+      err.code = 'INVALID_OR_EXPIRED_RECOVERY_TOKEN';
+      err.statusCode = 401;
+      throw err;
+    }
+
+    const { data, error } = await this.client.auth.verifyOtp({
+      token_hash: tokenHash,
+      type,
+    });
+
+    if (error || !data?.session?.access_token || !data?.session?.refresh_token) {
+      const err = new Error('Invalid or expired recovery token');
+      err.code = 'INVALID_OR_EXPIRED_RECOVERY_TOKEN';
+      err.statusCode = 401;
+      throw err;
+    }
+
+    return {
+      accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+      user: {
+        id: data.session.user?.id ?? data.user?.id ?? null,
+        email: data.session.user?.email ?? data.user?.email ?? null,
+      },
+    };
+  }
+
+  /**
+   * Updates a user's password through the Supabase admin API. Used only by the
+   * recovery-specific reset flow (the old password is unknown by definition).
+   *
+   * @param {string} userId
+   * @param {string} newPassword
+   * @returns {Promise<{ success: boolean }>}
+   * @throws {Error & { code: string, statusCode: number }} generic failure
+   */
+  async updateUserPassword(userId, newPassword) {
+    if (!this.client) {
+      throw new Error('Supabase client not initialized');
+    }
+    if (!userId || typeof userId !== 'string') {
+      const err = new Error('User id is required');
+      err.code = 'INVALID_REQUEST';
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!newPassword || typeof newPassword !== 'string') {
+      const err = new Error('Password is required');
+      err.code = 'INVALID_REQUEST';
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!this.client.auth?.admin?.updateUserById) {
+      throw new Error('Supabase admin client not available');
+    }
+
+    const { data, error } = await this.client.auth.admin.updateUserById(userId, {
+      password: newPassword,
+    });
+
+    if (error || !data?.user?.id) {
+      const err = new Error('Password update failed');
+      err.code = 'PASSWORD_UPDATE_FAILED';
+      err.statusCode = 500;
+      throw err;
+    }
+
+    return { success: true };
   }
 
   /**

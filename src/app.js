@@ -12,6 +12,7 @@ import { errorHandler } from './presentation/middleware/errorHandler.js';
 import {
   createAuthenticatedLimiter,
   createAuthLimiter,
+  createForgotPasswordLimiter,
   createPublicLimiter,
 } from './presentation/middleware/rateLimiter.js';
 import { timeZoneMiddleware } from './presentation/middleware/timeZoneMiddleware.js';
@@ -84,8 +85,13 @@ export function createApp({
   const authLimiter = createAuthLimiter();
   const publicLimiter = createPublicLimiter();
   const authenticatedLimiter = createAuthenticatedLimiter();
+  // Dedicated budget for password recovery (ADR-022): 5 requests / 15 min / IP.
+  const forgotPasswordLimiter = createForgotPasswordLimiter();
 
   const authTierLimiter = (req, res, next) => {
+    if (req.path === '/forgot-password') {
+      return forgotPasswordLimiter(req, res, next);
+    }
     if (req.path === '/me' || req.path === '/password') {
       return authenticatedLimiter(req, res, next);
     }

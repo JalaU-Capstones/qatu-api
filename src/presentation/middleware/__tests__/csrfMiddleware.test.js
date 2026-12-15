@@ -190,4 +190,83 @@ describe('csrfMiddleware', () => {
       expect(next).toHaveBeenCalledOnce();
     });
   });
+
+  describe('explicit auth allowlist (no prefix exemption)', () => {
+    it.each([
+      '/v1/auth/register',
+      '/v1/auth/login',
+      '/v1/auth/refresh',
+      '/v1/auth/logout',
+      '/v1/auth/oauth/exchange',
+      '/v1/auth/forgot-password',
+      '/v1/auth/recovery/exchange',
+    ])('skips the allowlisted endpoint %s', (path) => {
+      const req = {
+        method: 'POST',
+        path,
+        cookies: { access_token: 'a' },
+        headers: {},
+      };
+      csrfMiddleware(req, res, next);
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it('skips allowlisted endpoints when Express exposes only the mount-relative path', () => {
+      const req = {
+        method: 'POST',
+        path: '/login',
+        baseUrl: '/v1/auth',
+        cookies: { access_token: 'a' },
+        headers: {},
+      };
+      csrfMiddleware(req, res, next);
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it('requires X-CSRF-Token for POST /v1/auth/reset-password', () => {
+      const req = {
+        method: 'POST',
+        path: '/v1/auth/reset-password',
+        cookies: { access_token: 'a', csrf_token: 'csrf-abc' },
+        headers: {},
+      };
+
+      csrfMiddleware(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: expect.objectContaining({ code: 'INVALID_CSRF_TOKEN' }),
+        })
+      );
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('accepts POST /v1/auth/reset-password with a matching CSRF token', () => {
+      const req = {
+        method: 'POST',
+        path: '/v1/auth/reset-password',
+        cookies: { access_token: 'a', csrf_token: 'csrf-abc' },
+        headers: { 'x-csrf-token': 'csrf-abc' },
+      };
+
+      csrfMiddleware(req, res, next);
+
+      expect(next).toHaveBeenCalledOnce();
+      expect(res.status).not.toHaveBeenCalled();
+    });
+
+    it('does not exempt arbitrary paths that only share the /v1/auth/ prefix', () => {
+      const req = {
+        method: 'POST',
+        path: '/v1/auth/evil-mutation',
+        cookies: { access_token: 'a', csrf_token: 'csrf-abc' },
+        headers: {},
+      };
+
+      csrfMiddleware(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(403);
+    });
+  });
 });

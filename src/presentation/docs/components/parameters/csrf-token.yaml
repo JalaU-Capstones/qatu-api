@@ -18,6 +18,13 @@ csrfToken:
     - `POST /v1/auth/register`
     - `POST /v1/auth/refresh`
     - `POST /v1/auth/logout` (uses the cookie-only session)
+    - `POST /v1/auth/oauth/exchange`
+    - `POST /v1/auth/forgot-password`
+    - `POST /v1/auth/recovery/exchange`
+
+    **Not exempt:** `POST /v1/auth/reset-password` requires this header even
+    though it lives under `/v1/auth/`. The backend uses an explicit allowlist,
+    not a path prefix, so new auth mutations are CSRF-protected by default.
   schema:
     type: string
     minLength: 32

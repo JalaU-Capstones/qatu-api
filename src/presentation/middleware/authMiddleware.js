@@ -2,8 +2,25 @@ import jwt from 'jsonwebtoken';
 import {
   getAccessTokenFromCookies,
   getRefreshTokenFromCookies,
+  isRecoveryModeSession,
 } from '../../infrastructure/auth/cookieHelper.js';
 import { supabase } from '../../infrastructure/config/supabase.js';
+
+const RECOVERY_RESET_PATH = '/v1/auth/reset-password';
+
+/**
+ * A recovery session is only allowed to call the recovery-specific password
+ * reset endpoint. Returns `true` for that exact POST route.
+ *
+ * @param {import('express').Request} req
+ * @returns {boolean}
+ */
+function isRecoveryResetRequest(req) {
+  if (req.method !== 'POST') return false;
+  const originalPath = (req.originalUrl || '').split('?')[0];
+  if (originalPath === RECOVERY_RESET_PATH || originalPath === '/reset-password') return true;
+  return req.path === '/reset-password';
+}
 
 /**
  * Express middleware that verifies Supabase JWTs.
@@ -76,6 +93,17 @@ export async function authMiddleware(req, res, next) {
       email: data.user.email ?? null,
     };
     req.authMethod = authMethod;
+
+    // ADR-022: a recovery session may only be used to set a new password.
+    if (isRecoveryModeSession(req) && !isRecoveryResetRequest(req)) {
+      return res.status(403).json({
+        error: {
+          code: 'RECOVERY_SESSION_RESTRICTED',
+          message: 'Recovery sessions can only be used to reset the password',
+        },
+        meta: { timestamp },
+      });
+    }
 
     return next();
   } catch {

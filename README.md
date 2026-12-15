@@ -200,20 +200,20 @@ pnpm test
 
 ## Environment Variables Reference
 
-| Variable                    | Purpose                                         | Development value                                                    | Production value                                        |
-| --------------------------- | ----------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------- |
-| `DEPLOY_MODE`               | Selects the documented deployment configuration | `development`                                                        | `production`                                            |
-| `NODE_ENV`                  | Node.js runtime mode                            | `development`                                                        | `production`                                            |
-| `DATABASE_URL`              | PostgreSQL connection                           | Local Supabase CLI connection                                        | Supabase Cloud connection string with `sslmode=require` |
-| `SUPABASE_URL`              | Supabase Auth and API origin                    | Local Supabase URL (`http://host.docker.internal:54321` from Docker) | `https://<project>.supabase.co`                         |
-| `SUPABASE_ANON_KEY`         | Public Supabase key used by API integrations    | Local project's anon key                                             | Cloud project's anon key                                |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-side privileged Supabase access          | Local project's service-role key                                     | Cloud project's service-role key                        |
-| `JWT_SECRET`                | Verifies Supabase JWTs                          | Local development secret                                             | Production secret stored in Ansible Vault               |
-| `RABBITMQ_URL`              | API connection to the broker                    | `amqp://...@rabbitmq:5672`                                           | Broker URL on the private Docker network                |
-| `RABBITMQ_ENABLED`          | Enables asynchronous event publishing           | `false` by default                                                   | `true`                                                  |
-| `FRONTEND_URL`              | Canonical browser origin used for auth          | `http://localhost:5173`                                              | Public client origin                                    |
-| `ALLOWED_ORIGINS`           | CORS allowlist                                  | Local client origin(s)                                               | Public client origin(s)                                 |
-| `PUBLIC_APP_URL`            | Optional image URL rewrite prefix               | Empty (direct Storage URLs)                                          | Empty (direct Cloud Storage URLs)                       |
+| Variable                    | Purpose                                                       | Development value                                                    | Production value                                        |
+| --------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------- |
+| `DEPLOY_MODE`               | Selects the documented deployment configuration               | `development`                                                        | `production`                                            |
+| `NODE_ENV`                  | Node.js runtime mode                                          | `development`                                                        | `production`                                            |
+| `DATABASE_URL`              | PostgreSQL connection                                         | Local Supabase CLI connection                                        | Supabase Cloud connection string with `sslmode=require` |
+| `SUPABASE_URL`              | Supabase Auth and API origin                                  | Local Supabase URL (`http://host.docker.internal:54321` from Docker) | `https://<project>.supabase.co`                         |
+| `SUPABASE_ANON_KEY`         | Public Supabase key used by API integrations                  | Local project's anon key                                             | Cloud project's anon key                                |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-side privileged Supabase access                        | Local project's service-role key                                     | Cloud project's service-role key                        |
+| `JWT_SECRET`                | Verifies Supabase JWTs                                        | Local development secret                                             | Production secret stored in Ansible Vault               |
+| `RABBITMQ_URL`              | API connection to the broker                                  | `amqp://...@rabbitmq:5672`                                           | Broker URL on the private Docker network                |
+| `RABBITMQ_ENABLED`          | Enables asynchronous event publishing                         | `false` by default                                                   | `true`                                                  |
+| `FRONTEND_URL`              | Canonical browser origin used for auth and recovery redirects | `http://localhost:5173`                                              | Public client origin                                    |
+| `ALLOWED_ORIGINS`           | CORS allowlist                                                | Local client origin(s)                                               | Public client origin(s)                                 |
+| `PUBLIC_APP_URL`            | Optional image URL rewrite prefix                             | Empty (direct Storage URLs)                                          | Empty (direct Cloud Storage URLs)                       |
 
 `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `DATABASE_URL`, and broker
 credentials are server-only secrets. Production values must not be committed
@@ -450,9 +450,35 @@ Session uses **HttpOnly cookies** (see `ADR-012`). The client stores no token in
 
 Register/Login responses set `access_token`, `refresh_token`, `csrf_token` cookies automatically. Subsequent authenticated requests must use `credentials: 'include'` (or `same-origin` in the browser default).
 
-**CSRF:** all state-changing requests (`POST`, `PATCH`, `DELETE`) MUST include `X-CSRF-Token` header matching the `csrf_token` cookie. Auth endpoints (`/v1/auth/*`) are exempt.
+**CSRF:** all state-changing requests (`POST`, `PATCH`, `DELETE`) MUST include `X-CSRF-Token` header matching the `csrf_token` cookie. Only an explicit allowlist of auth endpoints is exempt: `/v1/auth/register`, `/v1/auth/login`, `/v1/auth/refresh`, `/v1/auth/logout`, `/v1/auth/oauth/exchange`, `/v1/auth/forgot-password`, `/v1/auth/recovery/exchange`. `POST /v1/auth/reset-password` **requires** the header.
 
 **Refresh:** on `401` with `error.code === 'REFRESH_REQUIRED'`, call `POST /v1/auth/refresh` (no CSRF header required) and retry the original request.
+
+#### Password Recovery (ADR-022 / SP-35)
+
+Recovery is fully backend-mediated — the frontend never holds Supabase
+recovery tokens in local/session storage.
+
+| Method | Endpoint                     | Auth / CSRF                         | Purpose                                                                    |
+| ------ | ---------------------------- | ----------------------------------- | -------------------------------------------------------------------------- |
+| POST   | `/v1/auth/forgot-password`   | None (dedicated 5 req/15 min limit) | Request a recovery email. Always `200`, whether the account exists or not. |
+| POST   | `/v1/auth/recovery/exchange` | None                                | Verify `token_hash` server-side and open a scoped recovery session.        |
+| POST   | `/v1/auth/reset-password`    | Recovery session + `X-CSRF-Token`   | Set the new password and invalidate the recovery session.                  |
+
+Flow:
+
+1. `forgot-password` calls `supabase.auth.resetPasswordForEmail(email, { redirectTo: "${FRONTEND_URL}/reset-password" })`. The redirect comes only from server config; user input can never override it.
+2. Supabase emails a link to the SPA. The SPA posts `{ token_hash, type: 'recovery' }` to `recovery/exchange`.
+3. The backend verifies it with `supabase.auth.verifyOtp({ token_hash, type: 'recovery' })`. Invalid, expired, or replayed credentials return `401 INVALID_OR_EXPIRED_RECOVERY_TOKEN`.
+4. The exchange sets the normal HttpOnly session cookies plus `recovery_mode=1` (HttpOnly, SameSite=Strict, Path=/, Secure in production). While that cookie is present, every authenticated endpoint except `POST /v1/auth/reset-password` returns `403 RECOVERY_SESSION_RESTRICTED`.
+5. `reset-password` validates the new password with the domain `Password` value object, updates it via `supabase.auth.admin.updateUserById()`, records `password_reset.completed`, and clears **all four** cookies (`access_token`, `refresh_token`, `csrf_token`, `recovery_mode`). The user must sign in again with the new password.
+
+`FRONTEND_URL` is mandatory configuration for this flow: it must be the exact
+browser origin of the environment (dev and production use separate Supabase
+projects and separate allowlists). Add `${FRONTEND_URL}/reset-password` to the
+Supabase **Redirect URLs** allowlist — wildcards and arbitrary redirect
+parameters are prohibited. Recovery links, tokens, cookies, and passwords are
+never logged.
 
 #### SameSite=Strict deployment requirement
 

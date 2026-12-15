@@ -12,10 +12,13 @@ describe('SupabaseAuthService', () => {
           createUser: vi.fn(),
           listUsers: vi.fn(),
           signOut: vi.fn(),
+          updateUserById: vi.fn(),
         },
         signInWithPassword: vi.fn(),
         signUp: vi.fn(),
         refreshSession: vi.fn(),
+        resetPasswordForEmail: vi.fn(),
+        verifyOtp: vi.fn(),
       },
     };
     authService = new SupabaseAuthService({ client: mockClient });
@@ -438,11 +441,14 @@ const makeClient = (overrides = {}) => ({
       createUser: vi.fn(),
       listUsers: vi.fn(),
       signOut: vi.fn(),
+      updateUserById: vi.fn(),
     },
     signInWithPassword: vi.fn(),
     signUp: vi.fn(),
     refreshSession: vi.fn(),
     getUser: vi.fn(),
+    resetPasswordForEmail: vi.fn(),
+    verifyOtp: vi.fn(),
     ...overrides,
   },
 });
@@ -724,6 +730,191 @@ describe('SupabaseAuthService — remaining branches', () => {
         refreshToken: 'refresh',
       });
       expect(client.auth.getUser).toHaveBeenCalledWith('access');
+    });
+  });
+
+  describe('requestPasswordRecovery', () => {
+    it('throws if client is not initialized', async () => {
+      const service = new SupabaseAuthService();
+      await expect(service.requestPasswordRecovery('buyer@example.com')).rejects.toThrow(
+        'Supabase client not initialized'
+      );
+    });
+
+    it('rejects a missing email without calling Supabase', async () => {
+      await expect(service.requestPasswordRecovery('')).rejects.toMatchObject({
+        code: 'INVALID_REQUEST',
+        statusCode: 400,
+      });
+      expect(client.auth.resetPasswordForEmail).not.toHaveBeenCalled();
+    });
+
+    it('derives redirectTo from the configured frontend origin', async () => {
+      client.auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
+      const service = new SupabaseAuthService({
+        client: client,
+        frontendUrl: 'https://qatu.example.com/',
+      });
+
+      const result = await service.requestPasswordRecovery('Buyer@Example.com');
+
+      expect(client.auth.resetPasswordForEmail).toHaveBeenCalledWith('Buyer@Example.com', {
+        redirectTo: 'https://qatu.example.com/reset-password',
+      });
+      expect(result).toEqual({ success: true });
+    });
+
+    it('fails with a generic error (no account existence leak)', async () => {
+      client.auth.resetPasswordForEmail.mockResolvedValue({
+        data: {},
+        error: { message: 'User not found for buyer@example.com' },
+      });
+
+      await expect(service.requestPasswordRecovery('buyer@example.com')).rejects.toMatchObject({
+        code: 'PASSWORD_RECOVERY_REQUEST_FAILED',
+        statusCode: 500,
+        message: 'Password recovery request failed',
+      });
+    });
+  });
+
+  describe('verifyRecoveryToken', () => {
+    it('throws if client is not initialized', async () => {
+      const service = new SupabaseAuthService();
+      await expect(service.verifyRecoveryToken({ tokenHash: 'x' })).rejects.toThrow(
+        'Supabase client not initialized'
+      );
+    });
+
+    it('rejects a missing token_hash without calling Supabase', async () => {
+      await expect(service.verifyRecoveryToken({})).rejects.toMatchObject({
+        code: 'INVALID_OR_EXPIRED_RECOVERY_TOKEN',
+        statusCode: 401,
+      });
+      expect(client.auth.verifyOtp).not.toHaveBeenCalled();
+    });
+
+    it('returns the rotated session tokens and user for a valid credential', async () => {
+      client.auth.verifyOtp.mockResolvedValue({
+        data: {
+          session: {
+            access_token: 'recovered-access',
+            refresh_token: 'recovered-refresh',
+            user: { id: 'user-1', email: 'buyer@example.com' },
+          },
+        },
+        error: null,
+      });
+
+      const result = await service.verifyRecoveryToken({
+        tokenHash: 'unit-test-token-hash',
+      });
+
+      expect(client.auth.verifyOtp).toHaveBeenCalledWith({
+        token_hash: 'unit-test-token-hash',
+        type: 'recovery',
+      });
+      expect(result).toEqual({
+        accessToken: 'recovered-access',
+        refreshToken: 'recovered-refresh',
+        user: { id: 'user-1', email: 'buyer@example.com' },
+      });
+    });
+
+    it('falls back to data.user when session.user is absent', async () => {
+      client.auth.verifyOtp.mockResolvedValue({
+        data: {
+          user: { id: 'user-2', email: 'buyer2@example.com' },
+          session: { access_token: 'a', refresh_token: 'r' },
+        },
+        error: null,
+      });
+
+      const result = await service.verifyRecoveryToken({ tokenHash: 'unit-test-token-hash' });
+
+      expect(result.user).toEqual({ id: 'user-2', email: 'buyer2@example.com' });
+    });
+
+    it('maps provider errors to 401 INVALID_OR_EXPIRED_RECOVERY_TOKEN', async () => {
+      client.auth.verifyOtp.mockResolvedValue({
+        data: {},
+        error: { message: 'Token has expired or is invalid' },
+      });
+
+      await expect(
+        service.verifyRecoveryToken({ tokenHash: 'unit-test-token-hash' })
+      ).rejects.toMatchObject({
+        code: 'INVALID_OR_EXPIRED_RECOVERY_TOKEN',
+        statusCode: 401,
+      });
+    });
+
+    it('rejects a response without a full session', async () => {
+      client.auth.verifyOtp.mockResolvedValue({
+        data: { session: { access_token: 'a' } },
+        error: null,
+      });
+
+      await expect(
+        service.verifyRecoveryToken({ tokenHash: 'unit-test-token-hash' })
+      ).rejects.toMatchObject({ statusCode: 401 });
+    });
+  });
+
+  describe('updateUserPassword', () => {
+    it('throws if client is not initialized', async () => {
+      const service = new SupabaseAuthService();
+      await expect(service.updateUserPassword('user-1', 'NewStrongPassword456!')).rejects.toThrow(
+        'Supabase client not initialized'
+      );
+    });
+
+    it('validates required arguments', async () => {
+      await expect(service.updateUserPassword('', 'NewStrongPassword456!')).rejects.toMatchObject({
+        code: 'INVALID_REQUEST',
+        statusCode: 400,
+      });
+      await expect(service.updateUserPassword('user-1', '')).rejects.toMatchObject({
+        code: 'INVALID_REQUEST',
+        statusCode: 400,
+      });
+      expect(client.auth.admin.updateUserById).not.toHaveBeenCalled();
+    });
+
+    it('throws when the admin client is unavailable', async () => {
+      const service = new SupabaseAuthService({ client: { auth: { admin: {} } } });
+      await expect(service.updateUserPassword('user-1', 'NewStrongPassword456!')).rejects.toThrow(
+        'Supabase admin client not available'
+      );
+    });
+
+    it('updates the password through admin.updateUserById', async () => {
+      client.auth.admin.updateUserById.mockResolvedValue({
+        data: { user: { id: 'user-1' } },
+        error: null,
+      });
+
+      const result = await service.updateUserPassword('user-1', 'NewStrongPassword456!');
+
+      expect(client.auth.admin.updateUserById).toHaveBeenCalledWith('user-1', {
+        password: 'NewStrongPassword456!',
+      });
+      expect(result).toEqual({ success: true });
+    });
+
+    it('maps provider failures to a generic 500', async () => {
+      client.auth.admin.updateUserById.mockResolvedValue({
+        data: {},
+        error: { message: 'database unavailable' },
+      });
+
+      await expect(
+        service.updateUserPassword('user-1', 'NewStrongPassword456!')
+      ).rejects.toMatchObject({
+        code: 'PASSWORD_UPDATE_FAILED',
+        statusCode: 500,
+        message: 'Password update failed',
+      });
     });
   });
 });
