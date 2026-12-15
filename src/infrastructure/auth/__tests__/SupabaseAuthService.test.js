@@ -764,6 +764,34 @@ describe('SupabaseAuthService — remaining branches', () => {
       expect(result).toEqual({ success: true });
     });
 
+    it('trims any number of trailing slashes from the frontend origin', async () => {
+      client.auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
+      const service = new SupabaseAuthService({
+        client: client,
+        frontendUrl: 'https://qatu.example.com///',
+      });
+
+      await service.requestPasswordRecovery('buyer@example.com');
+
+      expect(client.auth.resetPasswordForEmail).toHaveBeenCalledWith('buyer@example.com', {
+        redirectTo: 'https://qatu.example.com/reset-password',
+      });
+    });
+
+    it('leaves an origin without trailing slashes unchanged', async () => {
+      client.auth.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
+      const service = new SupabaseAuthService({
+        client: client,
+        frontendUrl: 'https://qatu.example.com',
+      });
+
+      await service.requestPasswordRecovery('buyer@example.com');
+
+      expect(client.auth.resetPasswordForEmail).toHaveBeenCalledWith('buyer@example.com', {
+        redirectTo: 'https://qatu.example.com/reset-password',
+      });
+    });
+
     it('fails with a generic error (no account existence leak)', async () => {
       client.auth.resetPasswordForEmail.mockResolvedValue({
         data: {},

@@ -223,6 +223,18 @@ describe('csrfMiddleware', () => {
       expect(next).toHaveBeenCalledOnce();
     });
 
+    it('skips allowlisted endpoints with trailing slashes after composing baseUrl and path', () => {
+      const req = {
+        method: 'POST',
+        path: '/login//',
+        baseUrl: '/v1/auth',
+        cookies: { access_token: 'a' },
+        headers: {},
+      };
+      csrfMiddleware(req, res, next);
+      expect(next).toHaveBeenCalledOnce();
+    });
+
     it('requires X-CSRF-Token for POST /v1/auth/reset-password', () => {
       const req = {
         method: 'POST',
@@ -260,6 +272,20 @@ describe('csrfMiddleware', () => {
       const req = {
         method: 'POST',
         path: '/v1/auth/evil-mutation',
+        cookies: { access_token: 'a', csrf_token: 'csrf-abc' },
+        headers: {},
+      };
+
+      csrfMiddleware(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(403);
+    });
+
+    it('still enforces CSRF for non-allowlisted mounted paths with trailing slashes', () => {
+      const req = {
+        method: 'POST',
+        path: '/evil-mutation//',
+        baseUrl: '/v1/auth',
         cookies: { access_token: 'a', csrf_token: 'csrf-abc' },
         headers: {},
       };
