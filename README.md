@@ -350,6 +350,34 @@ When omitted together, deploy-prod queries GHCR and chooses the highest
 published `LTS-X.Y.Z` tag. If one or both are provided, they must resolve to
 the same approved `LTS-X.Y.Z` tag.
 
+### Workflow and script variable audit
+
+These repository-configurable inputs are consumed by `.github/workflows/`,
+`.gitlab-ci.yml`, `scripts/`, or the deploy scripts. Examples are formats, not
+real credentials.
+
+| Name                                                                                                                 | Type                               | Purpose / expected format                                                                |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------- |
+| `DEV_TARGET_HOST_IP`, `DEV_TARGET_SSH_USER`, `DEV_BASTION_HOST`, `DEV_BASTION_USER`, `DEV_PUBLIC_HOSTNAME`           | Plain variables                    | Development SSH and public-host configuration.                                           |
+| `DEV_FRONTEND_URL`, `DEV_API_URL`, `DEV_CORS_ALLOWED_ORIGINS`                                                        | Plain variables                    | Development URL and CORS overrides.                                                      |
+| `DEV_API_IMAGE`, `DEV_API_IMAGE_VERSION`, `API_HOST_PORT`, `API_INTERNAL_PORT`                                       | Plain variables                    | Development image and ports; version is `DEV-X.Y.Z`.                                     |
+| `DEV_REGISTRY_REPOSITORY`, `DEV_REGISTRY_HOST`                                                                       | Plain variables                    | Optional registry/tag lookup settings.                                                   |
+| `DEV_VAULT_PASSWORD`, `DEV_VAULT_YML`, `DEV_TARGET_SSH_KEY`, `DEV_BASTION_SSH_KEY`, `DEV_REGISTRY_TOKEN`             | Secrets/file variables             | Development vault, SSH keys, and registry lookup credential.                             |
+| `PROD_TARGET_HOST_IP`, `PROD_TARGET_SSH_USER`, `PROD_BASTION_HOST`, `PROD_BASTION_USER`, `PROD_PUBLIC_HOSTNAME`      | Plain variables                    | Production connection settings.                                                          |
+| `PROD_FRONTEND_URL`, `PROD_API_URL`, `PROD_CORS_ALLOWED_ORIGINS`                                                     | Plain variables                    | Production runtime URL and CORS settings.                                                |
+| `PROD_API_IMAGE`, `PROD_API_IMAGE_VERSION`                                                                           | Plain variables                    | Candidate image and matching `LTS-X.Y.Z` version.                                        |
+| `PROD_VAULT_PASSWORD`, `PROD_VAULT_YML`, `PROD_TARGET_SSH_KEY`, `PROD_BASTION_SSH_KEY`                               | Secrets/file variables             | Production vault and SSH material; never print or commit.                                |
+| `GITLAB_IMAGE`, `GITLAB_REGISTRY`, `GITLAB_REGISTRY_USER`, `GITLAB_REGISTRY_PASSWORD`, `GHCR_TOKEN`, `GHCR_USERNAME` | Plain/secret registry variables    | GHCR publication and GitLab mirror credentials.                                          |
+| `TRACKING_REPO_URL`, `TRACKING_REPOSITORY`, `TRACKING_REF`, `TRACKING_CLONE_USERNAME`, `TRACKING_CLONE_TOKEN`        | Plain/secret variables             | Optional private tracking checkout; ref defaults to `main`.                              |
+| `DEPLOY_FORCE`, `DEPLOYMENT_SHA`                                                                                     | Plain variables                    | Force defaults to `false`; optional provenance, while state records the resolved digest. |
+| `CD_DATABASE_URL`, `ACCEPTANCE_BASE_URL`, `ACCEPTANCE_RETRIES`, `ACCEPTANCE_RETRY_DELAY`, `ACCEPTANCE_TIMEOUT`       | Secret/plain variables             | CD migration and acceptance checks; database URL is secret.                              |
+| `SONAR_HOST_URL`, `SONAR_TOKEN`                                                                                      | Plain/secret variables             | SonarQube endpoint and masked token.                                                     |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_USERNAME`, `ADMIN_FULL_NAME`    | Plain/secret application variables | `scripts/create-admin.js`; service-role key and admin password are secrets.              |
+
+All production GitHub variables are configured, including URL/CORS values and
+the current API LTS image/version. Production vault and SSH values remain
+provider secrets. GitLab jobs currently deploy only development.
+
 ### Image tags
 
 Git tags are `vX.Y.Z` only. Docker tags published from that tag are:
