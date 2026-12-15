@@ -71,6 +71,14 @@ PY
 
 PROD_API_IMAGE="$(resolve_ci_alias PROD_API_IMAGE API_IMAGE)"
 PROD_API_IMAGE_VERSION="$(resolve_ci_alias PROD_API_IMAGE_VERSION API_IMAGE_VERSION)"
+PROD_TARGET_HOST_IP="$(trim "$PROD_TARGET_HOST_IP")"
+PROD_TARGET_SSH_USER="$(trim "$PROD_TARGET_SSH_USER")"
+PROD_BASTION_HOST="$(trim "$PROD_BASTION_HOST")"
+PROD_BASTION_USER="$(trim "$PROD_BASTION_USER")"
+PROD_PUBLIC_HOSTNAME="$(trim "$PROD_PUBLIC_HOSTNAME")"
+PROD_FRONTEND_URL="$(resolve_ci_alias PROD_FRONTEND_URL FRONTEND_URL)"
+PROD_API_URL="$(resolve_ci_alias PROD_API_URL API_URL)"
+PROD_CORS_ALLOWED_ORIGINS="$(resolve_ci_alias PROD_CORS_ALLOWED_ORIGINS CORS_ALLOWED_ORIGINS)"
 
 resolve_latest_lts_tag() {
   repository="${PROD_REGISTRY_REPOSITORY:-ghcr.io/jalau-capstones/qatu-api}"
@@ -83,11 +91,15 @@ resolve_latest_lts_tag() {
   curl --fail --silent --show-error --max-time 20 \
     -H "Authorization: Bearer $token" \
     "https://ghcr.io/v2/jalau-capstones/qatu-api/tags/list?n=1000" |
-    python3 -c 'import json,re,sys; tags=json.load(sys.stdin).get("tags",[]); print("\n".join(sorted((t for t in tags if re.fullmatch(r"LTS-[0-9]+\.[0-9]+\.[0-9]+",t)), key=lambda t: tuple(map(int,t[4:].split("."))))[-1])'
+    python3 -c 'import json,re,sys; tags=json.load(sys.stdin).get("tags") or []; matches=sorted((t for t in tags if re.fullmatch(r"LTS-[0-9]+\.[0-9]+\.[0-9]+",t)), key=lambda t: tuple(map(int,t[4:].split(".")))); print(matches[-1] if matches else "")'
 }
 
 if [ -z "$PROD_API_IMAGE" ] && [ -z "$PROD_API_IMAGE_VERSION" ]; then
   latest_tag="$(resolve_latest_lts_tag)"
+  if [ -z "$latest_tag" ]; then
+    printf 'No published ghcr.io/jalau-capstones/qatu-api:LTS-X.Y.Z tag was found.\n' >&2
+    exit 1
+  fi
   PROD_API_IMAGE_VERSION="$latest_tag"
   PROD_API_IMAGE="${PROD_REGISTRY_REPOSITORY:-ghcr.io/jalau-capstones/qatu-api}:$latest_tag"
 elif [ -n "$PROD_API_IMAGE" ] && [ -z "$PROD_API_IMAGE_VERSION" ]; then
@@ -158,6 +170,9 @@ fi
 WORK="$(mktemp -d)"
 ASKPASS="$(mktemp)"
 cleanup() {
+  for sock in "$WORK/.ssh"/cm-* "$WORK/.ssh/cp"/*; do
+    [ -S "$sock" ] && ssh -S "$sock" -O exit dummy >/dev/null 2>&1 || true
+  done
   rm -f "$ASKPASS"
   rm -rf "$WORK"
 }
@@ -187,7 +202,7 @@ export GIT_TERMINAL_PROMPT=0
 
 git clone --depth 1 --branch "$TRACKING_REF" "$TRACKING_REPO_URL" "$WORK/tracking"
 
-install -d -m 700 "$WORK/.ssh"
+install -d -m 700 "$WORK/.ssh" "$WORK/.ssh/cp"
 write_secret "$WORK/.ssh/qatu-bastion" "$PROD_BASTION_SSH_KEY"
 write_secret "$WORK/.ssh/qatu-target" "$PROD_TARGET_SSH_KEY"
 cat >"$WORK/.ssh/config" <<EOF
@@ -196,9 +211,23 @@ Host $PROD_BASTION_HOST
   IdentityFile $WORK/.ssh/qatu-bastion
   IdentitiesOnly yes
   StrictHostKeyChecking accept-new
+  ControlMaster auto
+  ControlPersist 120s
+  ControlPath $WORK/.ssh/cm-%C
+  ServerAliveInterval 30
+  ServerAliveCountMax 6
+  TCPKeepAlive yes
+  ConnectTimeout 30
+
+Host *
+  ServerAliveInterval 30
+  ServerAliveCountMax 6
+  TCPKeepAlive yes
+  ConnectTimeout 30
 EOF
 chmod 600 "$WORK/.ssh/config"
-export ANSIBLE_SSH_ARGS="-F $WORK/.ssh/config"
+export ANSIBLE_SSH_CONTROL_PATH_DIR="$WORK/.ssh/cp"
+export ANSIBLE_SSH_ARGS="-F $WORK/.ssh/config -C -o ControlMaster=auto -o ControlPersist=120s"
 
 write_secret "$WORK/tracking/inventories/prod/group_vars/all/vault.yml" "$PROD_VAULT_YML"
 if [ -f "$PROD_VAULT_PASSWORD" ]; then
@@ -219,6 +248,15 @@ export API_IMAGE="$PROD_API_IMAGE"
 export API_IMAGE_VERSION="$PROD_API_IMAGE_VERSION"
 export DEPLOYMENT_SHA="${DEPLOYMENT_SHA:-${CI_COMMIT_SHA:-unknown}}"
 export DEPLOY_FORCE="${DEPLOY_FORCE:-false}"
+if [ -n "$PROD_FRONTEND_URL" ]; then
+  export FRONTEND_URL="$PROD_FRONTEND_URL"
+fi
+if [ -n "$PROD_API_URL" ]; then
+  export API_URL="$PROD_API_URL"
+fi
+if [ -n "$PROD_CORS_ALLOWED_ORIGINS" ]; then
+  export CORS_ALLOWED_ORIGINS="$PROD_CORS_ALLOWED_ORIGINS"
+fi
 
 cd "$WORK/tracking"
 if ! command -v ansible-playbook >/dev/null 2>&1; then
@@ -242,6 +280,15 @@ API_IMAGE_VERSION=$PROD_API_IMAGE_VERSION
 DEPLOYMENT_SHA=$DEPLOYMENT_SHA
 DEPLOY_FORCE=$DEPLOY_FORCE
 EOF
+if [ -n "$PROD_FRONTEND_URL" ]; then
+  printf 'FRONTEND_URL=%s\n' "$PROD_FRONTEND_URL" >>.env
+fi
+if [ -n "$PROD_API_URL" ]; then
+  printf 'API_URL=%s\n' "$PROD_API_URL" >>.env
+fi
+if [ -n "$PROD_CORS_ALLOWED_ORIGINS" ]; then
+  printf 'CORS_ALLOWED_ORIGINS=%s\n' "$PROD_CORS_ALLOWED_ORIGINS" >>.env
+fi
 chmod 600 .env
 
 bash -c '. ./scripts/load-env.sh && ansible-playbook \

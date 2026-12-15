@@ -116,6 +116,9 @@ fi
 WORK="$(mktemp -d)"
 ASKPASS="$(mktemp)"
 cleanup() {
+  for sock in "$WORK/.ssh"/cm-* "$WORK/.ssh/cp"/*; do
+    [ -S "$sock" ] && ssh -S "$sock" -O exit dummy >/dev/null 2>&1 || true
+  done
   rm -f "$ASKPASS"
   rm -rf "$WORK"
 }
@@ -138,7 +141,7 @@ export GIT_TERMINAL_PROMPT=0
 printf 'Cloning tracking %s at %s\n' "$TRACKING_REPO_URL" "$TRACKING_REF"
 git clone --depth 1 --branch "$TRACKING_REF" "$TRACKING_REPO_URL" "$WORK/tracking"
 
-install -d -m 700 "$WORK/.ssh"
+install -d -m 700 "$WORK/.ssh" "$WORK/.ssh/cp"
 write_secret "$WORK/.ssh/qatu-bastion" "$DEV_BASTION_SSH_KEY"
 write_secret "$WORK/.ssh/qatu-target" "$DEV_TARGET_SSH_KEY"
 cat >"$WORK/.ssh/config" <<EOF
@@ -147,9 +150,23 @@ Host $DEV_BASTION_HOST
   IdentityFile $WORK/.ssh/qatu-bastion
   IdentitiesOnly yes
   StrictHostKeyChecking accept-new
+  ControlMaster auto
+  ControlPersist 120s
+  ControlPath $WORK/.ssh/cm-%C
+  ServerAliveInterval 30
+  ServerAliveCountMax 6
+  TCPKeepAlive yes
+  ConnectTimeout 30
+
+Host *
+  ServerAliveInterval 30
+  ServerAliveCountMax 6
+  TCPKeepAlive yes
+  ConnectTimeout 30
 EOF
 chmod 600 "$WORK/.ssh/config"
-export ANSIBLE_SSH_ARGS="-F $WORK/.ssh/config"
+export ANSIBLE_SSH_CONTROL_PATH_DIR="$WORK/.ssh/cp"
+export ANSIBLE_SSH_ARGS="-F $WORK/.ssh/config -C -o ControlMaster=auto -o ControlPersist=120s"
 
 write_secret "$WORK/tracking/inventories/dev/group_vars/all/vault.yml" "$DEV_VAULT_YML"
 if [ -f "$DEV_VAULT_PASSWORD" ]; then
