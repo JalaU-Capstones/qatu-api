@@ -507,3 +507,286 @@ changePassword:
         $ref: '../components/responses/errors.yaml#/TooManyRequests'
       '500':
         $ref: '../components/responses/errors.yaml#/InternalServerError'
+
+forgotPassword:
+  post:
+    operationId: requestPasswordRecovery
+    summary: Request a password recovery email
+    description: |
+      Starts the backend-mediated recovery flow defined by ADR-022.
+
+      The backend calls `supabase.auth.resetPasswordForEmail()` with
+      `redirectTo: "${FRONTEND_URL}/reset-password"`. The redirect is derived
+      exclusively from server configuration (SP-35); request input cannot
+      override it.
+
+      **Anti-enumeration:** this endpoint ALWAYS returns `200` with the same
+      generic message, whether or not the email is registered and whether or
+      not the provider accepted the request. Never branch UI on this response.
+
+      **Rate limit:** 5 requests per 15 minutes per IP (dedicated bucket) to
+      prevent email bombing.
+    tags:
+      - auth
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - email
+            properties:
+              email:
+                type: string
+                format: email
+                description: Address that may or may not belong to an account.
+                examples:
+                  - 'buyer@example.com'
+            additionalProperties: false
+          examples:
+            default:
+              $ref: '../components/examples/auth.yaml#/ForgotPasswordRequest'
+    responses:
+      '200':
+        description: Generic acknowledgement. No account existence is revealed.
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data, meta]
+              properties:
+                data:
+                  type: object
+                  required: [message]
+                  properties:
+                    message:
+                      type: string
+                      description: Locale-neutral generic recovery message.
+                meta:
+                  $ref: '../components/schemas/shared.yaml#/Meta'
+            examples:
+              default:
+                $ref: '../components/examples/auth.yaml#/ForgotPasswordResponse'
+      '400':
+        $ref: '../components/responses/errors.yaml#/BadRequest'
+      '429':
+        $ref: '../components/responses/errors.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses/errors.yaml#/InternalServerError'
+
+exchangeRecovery:
+  post:
+    operationId: exchangeRecoveryToken
+    summary: Exchange a one-time recovery credential for a scoped session
+    description: |
+      Verifies the Supabase recovery credential **server-side** with
+      `supabase.auth.verifyOtp({ token_hash, type: 'recovery' })`. The raw
+      credential is never persisted, logged, or returned to the browser.
+
+      On success the backend sets four cookies:
+
+      - `access_token` — HttpOnly, Secure in production, SameSite=Strict
+      - `refresh_token` — HttpOnly, Secure in production, SameSite=Strict
+      - `csrf_token` — readable by the frontend for the double-submit header
+      - `recovery_mode=1` — HttpOnly, SameSite=Strict, Path=/, Secure in production
+
+      While `recovery_mode=1` is present, every authenticated endpoint except
+      `POST /v1/auth/reset-password` responds `403 RECOVERY_SESSION_RESTRICTED`.
+
+      Invalid, expired, malformed, or already-used credentials return
+      `401 INVALID_OR_EXPIRED_RECOVERY_TOKEN` without revealing account state.
+    tags:
+      - auth
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - token_hash
+              - type
+            properties:
+              token_hash:
+                type: string
+                minLength: 20
+                maxLength: 512
+                pattern: '^[A-Za-z0-9_-]+$'
+                description: One-time credential delivered by Supabase in the recovery callback.
+              type:
+                type: string
+                enum: ['recovery']
+                description: Must be `recovery`.
+            additionalProperties: false
+          examples:
+            default:
+              $ref: '../components/examples/auth.yaml#/ExchangeRecoveryRequest'
+    responses:
+      '200':
+        description: Recovery session established; scoped cookies set.
+        headers:
+          Set-Cookie:
+            description: |
+              Four cookies set: `access_token` (HttpOnly), `refresh_token`
+              (HttpOnly), `csrf_token` (readable) and `recovery_mode=1`
+              (HttpOnly, SameSite=Strict, Path=/, Secure in production).
+            schema:
+              type: string
+              example: 'recovery_mode=1; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=3600'
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data, meta]
+              properties:
+                data:
+                  type: object
+                  required: [recovery]
+                  properties:
+                    recovery:
+                      type: boolean
+                      const: true
+                meta:
+                  $ref: '../components/schemas/shared.yaml#/Meta'
+            examples:
+              default:
+                $ref: '../components/examples/auth.yaml#/ExchangeRecoveryResponse'
+      '400':
+        $ref: '../components/responses/errors.yaml#/BadRequest'
+      '401':
+        description: |
+          The recovery credential is expired, invalid, malformed, or already
+          used. Code: `INVALID_OR_EXPIRED_RECOVERY_TOKEN`.
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/Error.yaml'
+            examples:
+              invalidToken:
+                summary: Expired or replayed recovery credential
+                value:
+                  error:
+                    code: 'INVALID_OR_EXPIRED_RECOVERY_TOKEN'
+                    message: 'Invalid or expired recovery token'
+                  meta:
+                    timestamp: '2026-12-15T12:00:00.000Z'
+      '429':
+        $ref: '../components/responses/errors.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses/errors.yaml#/InternalServerError'
+
+resetPassword:
+  post:
+    operationId: resetPasswordWithRecoverySession
+    summary: Set a new password using the recovery session
+    description: |
+      Completes the recovery flow. Requires the `recovery_mode=1` session
+      created by `POST /v1/auth/recovery/exchange` **and** a valid
+      `X-CSRF-Token` header matching the `csrf_token` cookie.
+
+      The new password is validated against the domain `Password` value object
+      (at least 8 characters with uppercase, lowercase, number, and special
+      character) and `confirm_password` must match exactly.
+
+      On success the backend updates the password through
+      `supabase.auth.admin.updateUserById()` and clears all four cookies
+      (`access_token`, `refresh_token`, `csrf_token`, `recovery_mode`). The
+      recovery session and the exchanged credential cannot be replayed: the
+      user must sign in again with the new password.
+    tags:
+      - auth
+    security:
+      - cookieAuth: []
+    parameters:
+      - $ref: '../components/parameters/csrf-token.yaml#/csrfToken'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - new_password
+              - confirm_password
+            properties:
+              new_password:
+                type: string
+                format: password
+                minLength: 8
+                pattern: '^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,}$'
+                description: |
+                  At least 8 characters, with one uppercase letter, one lowercase
+                  letter, one number, and one special character.
+              confirm_password:
+                type: string
+                format: password
+                description: Must match `new_password` exactly.
+            additionalProperties: false
+          examples:
+            default:
+              $ref: '../components/examples/auth.yaml#/ResetPasswordRequest'
+    responses:
+      '200':
+        description: Password updated; all session and recovery cookies cleared.
+        headers:
+          Set-Cookie:
+            description: |
+              Four cookies cleared (access_token, refresh_token, csrf_token,
+              recovery_mode) via `Set-Cookie: <name>=; Max-Age=0; Path=/`.
+            schema:
+              type: string
+              example: 'recovery_mode=; Max-Age=0; Path=/; HttpOnly; Secure; SameSite=Strict'
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data, meta]
+              properties:
+                data:
+                  type: object
+                  required: [message]
+                  properties:
+                    message:
+                      type: string
+                meta:
+                  $ref: '../components/schemas/shared.yaml#/Meta'
+            examples:
+              default:
+                $ref: '../components/examples/auth.yaml#/ResetPasswordResponse'
+      '400':
+        $ref: '../components/responses/errors.yaml#/BadRequest'
+      '401':
+        $ref: '../components/responses/errors.yaml#/Unauthorized'
+      '403':
+        description: |
+          Either the CSRF double-submit check failed (`INVALID_CSRF_TOKEN`) or
+          the session is a recovery session calling a non-reset endpoint
+          (`RECOVERY_SESSION_RESTRICTED`).
+        content:
+          application/json:
+            schema:
+              $ref: '../components/schemas/Error.yaml'
+            examples:
+              invalidCsrf:
+                summary: Missing or mismatched X-CSRF-Token
+                value:
+                  error:
+                    code: 'INVALID_CSRF_TOKEN'
+                    message: 'CSRF token missing or invalid'
+                  meta:
+                    timestamp: '2026-12-15T12:00:00.000Z'
+              recoveryRestricted:
+                summary: Recovery session used outside the reset endpoint
+                value:
+                  error:
+                    code: 'RECOVERY_SESSION_RESTRICTED'
+                    message: 'Recovery sessions can only be used to reset the password'
+                  meta:
+                    timestamp: '2026-12-15T12:00:00.000Z'
+      '429':
+        $ref: '../components/responses/errors.yaml#/TooManyRequests'
+      '500':
+        $ref: '../components/responses/errors.yaml#/InternalServerError'

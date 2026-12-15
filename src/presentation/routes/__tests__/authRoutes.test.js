@@ -343,8 +343,8 @@ describe('Auth Routes Integration', () => {
 
       expect(response.status).toBe(204);
       expect(response.headers['set-cookie']).toBeDefined();
-      // Clearing 3 cookies
-      expect(response.headers['set-cookie'].length).toBe(3);
+      // Clearing 4 cookies (session + recovery_mode)
+      expect(response.headers['set-cookie'].length).toBe(4);
       expect(mockAuthService.logoutUser).toHaveBeenCalled();
     });
   });

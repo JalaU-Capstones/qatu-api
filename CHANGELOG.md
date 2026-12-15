@@ -4,6 +4,25 @@ All notable changes to Qatu API will be documented in this file.
 
 ## [Unreleased]
 
+## v4.0.0 - 2026-12-15
+
+### Added
+
+- Added the backend-mediated password recovery flow with Supabase recovery
+  email delivery and token-hash callback handling.
+
+### Documentation
+
+- Documented the recovery API contract, Swagger/OpenAPI references, local
+  Supabase/Mailpit setup, and production Supabase URL, template, SMTP, and
+  rate-limit configuration.
+- Added wiki-ready ADR-022 and SP-35 release guidance for password recovery.
+
+### Verification
+
+- Expanded recovery unit, integration, contract, and end-to-end coverage,
+  including local email capture and token replay/expiry protections.
+
 ## v3.4.2 - 2026-12-14
 
 ### CI/CD
