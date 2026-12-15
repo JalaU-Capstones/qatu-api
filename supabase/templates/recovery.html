@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Restablece tu contraseña</title>
+  </head>
+  <body>
+    <h2>Restablece tu contraseña</h2>
+    <p>Recibimos una solicitud para crear una contraseña nueva para tu cuenta de Q'atu.</p>
+    <p>
+      <a href="{{ .SiteURL }}/reset-password?token_hash={{ .TokenHash }}&amp;type=recovery">
+        Crear una contraseña nueva
+      </a>
+    </p>
+    <p>Este enlace es de un solo uso. Si no solicitaste el cambio, puedes ignorar este mensaje.</p>
+  </body>
+</html>

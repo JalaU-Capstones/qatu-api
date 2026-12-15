@@ -66,6 +66,10 @@ Qatu (Quechua word for "store") is an online digital marketplace where sellers c
    The example defaults to local Supabase CLI for development. Supabase CLI
    is development-only; production uses Supabase Cloud. See the
    [Supabase Setup Guide](.docs/supabase/SETUP.md).
+
+   For the complete password-recovery delivery runbook (local Inbucket,
+   token-hash template, Cloud URL allowlist, custom SMTP, ADR-022 and SP-35),
+   see [.docs/PASSWORD-RECOVERY.md](.docs/PASSWORD-RECOVERY.md).
    Avatar storage uses Supabase Storage — see [.docs/SUPABASE-STORAGE-SETUP.md](.docs/SUPABASE-STORAGE-SETUP.md) for bucket configuration.
 
 4. **Start Infrastructure:**
