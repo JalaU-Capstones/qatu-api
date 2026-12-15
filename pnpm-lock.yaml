@@ -22,8 +22,8 @@ importers:
         specifier: ^2.120.0
         version: 2.120.0
       amqplib:
-        specifier: ^2.4.3
-        version: 2.4.3
+        specifier: ^2.4.4
+        version: 2.4.4
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
@@ -37,8 +37,8 @@ importers:
         specifier: ^5.3.0
         version: 5.3.0(supports-color@5.5.0)
       express-rate-limit:
-        specifier: ^8.7.5
-        version: 8.7.5(express@5.3.0(supports-color@5.5.0))(supports-color@5.5.0)
+        specifier: ^8.7.6
+        version: 8.7.6(express@5.3.0(supports-color@5.5.0))(supports-color@5.5.0)
       helmet:
         specifier: ^8.3.0
         version: 8.3.0
@@ -46,8 +46,8 @@ importers:
         specifier: '>=18.3.1'
         version: 18.3.2
       js-yaml:
-        specifier: ^5.5.0
-        version: 5.5.0
+        specifier: ^5.6.0
+        version: 5.6.0
       jsonwebtoken:
         specifier: ^9.0.3
         version: 9.0.3
@@ -83,8 +83,8 @@ importers:
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@5.5.0))
       '@redocly/cli':
-        specifier: ^2.87.0
-        version: 2.87.0
+        specifier: ^2.90.0
+        version: 2.90.0
       '@stoplight/spectral-cli':
         specifier: ^6.17.1
         version: 6.17.1
@@ -101,8 +101,8 @@ importers:
         specifier: ^10.16.0
         version: 10.16.0(jiti@2.7.0)(supports-color@5.5.0)
       eslint-config-prettier:
-        specifier: ^10.1.9
-        version: 10.1.9(eslint@10.16.0(jiti@2.7.0)(supports-color@5.5.0))
+        specifier: ^10.2.0
+        version: 10.2.0(eslint@10.16.0(jiti@2.7.0)(supports-color@5.5.0))
       eslint-plugin-import:
         specifier: ^2.29.1
         version: 2.32.0(eslint@10.16.0(jiti@2.7.0)(supports-color@5.5.0))(supports-color@5.5.0)
@@ -116,8 +116,8 @@ importers:
         specifier: ^9.0.11
         version: 9.1.7
       lint-staged:
-        specifier: ^17.6.3
-        version: 17.6.3
+        specifier: ^17.7.0
+        version: 17.7.0
       nodemon:
         specifier: ^3.1.14
         version: 3.1.14
@@ -128,8 +128,8 @@ importers:
         specifier: ^6.6.2
         version: 6.6.5
       supabase:
-        specifier: ^3.5.0
-        version: 3.5.0
+        specifier: ^3.6.0
+        version: 3.6.0
       supertest:
         specifier: ^7.3.2
         version: 7.3.2(supports-color@5.5.0)
@@ -261,11 +261,11 @@ packages:
     resolution: {integrity: sha512-mHyyEL0eIEqJ6+aF24+AdZRo4bu4W5GdUiCiCx5X7kfDY51ye8GQJ264uOINObrRSKxtSRCOWPpl9hbOy4UzxQ==}
     engines: {node: '>=22'}
 
-  '@ecies/ciphers@0.2.6':
-    resolution: {integrity: sha512-patgsRPKGkhhoBjETV4XxD0En4ui5fbX0hzayqI3M8tvNMGUoUvmyYAIWwlxBc1KX5cturfqByYdj5bYGRpN9g==}
+  '@ecies/ciphers@0.2.7':
+    resolution: {integrity: sha512-gpl+Ipy9BY+MM9S9MGm9+DpvUIwdIaRDSJuDuV67ByLUxEocz/sLlxyX0keKOC1eFl9H0pAWdtMh1TlWs8J4/Q==}
     engines: {bun: '>=1', deno: '>=2.7.10', node: '>=16'}
     peerDependencies:
-      '@noble/ciphers': ^1.0.0
+      '@noble/ciphers': ^1.1.3
 
   '@emnapi/core@2.0.0-beta.2':
     resolution: {integrity: sha512-MzCVoWtcg4Pm2B3je5mMvYMvj3MmBKw+fU7vbsJc9/iT8ip6/eYIHo/Dsm/mr+wsHB6SEyJDuxB09Yy6r/8+4A==}
@@ -485,9 +485,9 @@ packages:
   '@protobufjs/utf8@1.1.2':
     resolution: {integrity: sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug==}
 
-  '@redocly/cli@2.87.0':
-    resolution: {integrity: sha512-A9JrwT846WC6ONTtkvxzxE1TXJjMqZQrDRcSTA9VOq9IZyt7oi/W5R+fgLc/aD7MdaQAe8V4s6ogBslAxtiSyQ==}
-    engines: {node: '>=22.12.0 || >=20.19.0 <21.0.0', npm: '>=10'}
+  '@redocly/cli@2.90.0':
+    resolution: {integrity: sha512-tBvV44avuJZ2ozM2L0Re2pUvSGwwAEcZ74bLYM7kzYiBXn1ejUFNgI2M94HHt+36PjNptiJgbnBo+UvQIfJ8eA==}
+    engines: {node: '>=22.13.0', npm: '>=10'}
     hasBin: true
 
   '@rolldown/binding-android-arm-eabi@1.2.19':
@@ -724,47 +724,47 @@ packages:
     resolution: {integrity: sha512-gORJ9uYl2pmREaLi54wGWeFisPibvbYPEzMrzH1DKbdGBDiDRJ1Us0nVGkwCBQ9xt24ETD5TO+3tjKHaVNd2Gg==}
     engines: {node: '>=22.0.0'}
 
-  '@supabase/cli-darwin-arm64@3.5.0':
-    resolution: {integrity: sha512-cEC9ImsEApiOZn+h3l1lQV/zP9IkQn8TPYRIaGp1ktumLOXYZ8LBszqQoBu0hDaRomzns+2JkwfBLgWrLoHI3w==}
+  '@supabase/cli-darwin-arm64@3.6.0':
+    resolution: {integrity: sha512-LRby/UerxYMIeEo4gJoC92Bef9ed2UujUlRFRKDjyAL4po0+ssb/4n9pkumOCk9x4Tip4paeHR1etSric8EZhQ==}
     cpu: [arm64]
     os: [darwin]
 
-  '@supabase/cli-darwin-x64@3.5.0':
-    resolution: {integrity: sha512-ypX5J0G7i9AoAUb8c8v5f0tGEp0XFxog/wKhUeXjZkD4Bm7f2lTk8MGbK3f7sKT/g3QWyberIfWEoeRsxueUiw==}
+  '@supabase/cli-darwin-x64@3.6.0':
+    resolution: {integrity: sha512-5f1ZPSHvdxj9iYzzaA7LPj9oLsGZHTQwls1vH6nqOAOcaWL4096iCM0wZfQjo+1iJOL3RJWHx2dI/r1GT9JPlg==}
     cpu: [x64]
     os: [darwin]
 
-  '@supabase/cli-linux-arm64-musl@3.5.0':
-    resolution: {integrity: sha512-qgVp0clcuz0qDwXIV+rqKrI9TZzfIKofOPSzC6C3uhGuuK/M+MSgtK8q9/DmUiA1pyfKAIjlZT60rbMgdHunQA==}
+  '@supabase/cli-linux-arm64-musl@3.6.0':
+    resolution: {integrity: sha512-2bpC4TsreL62L6hIsOw70jaJPSJOlKX7MKqTInhEYDsmPEEmRVsAzgy//C3F8+X77QE1fMrvK9xwo4AgipZSMQ==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@supabase/cli-linux-arm64@3.5.0':
-    resolution: {integrity: sha512-Z2TYsr91brmJPqnGaraFKvV9irFCdqxwQ06fi6CR4m9m5ObMbOhPdy1o+sDfDxGZlufVbtGWLKjamJpI/lnvZg==}
+  '@supabase/cli-linux-arm64@3.6.0':
+    resolution: {integrity: sha512-KGkesHJkPxr6/zP9+AIefG/nrHGO+gG44vMP8N/yq21K8/eucmNwYv8zWp/LsVCZUAP3qndaD3/SrgmZjFvK2g==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@supabase/cli-linux-x64-musl@3.5.0':
-    resolution: {integrity: sha512-/y4UdVaDBRU7yETeGPCRm7tbufv066gbY91P+bfo8E0Tvf3+DkcDZNqY5/2gU2emkgd05vuCIZwh/2SrteLkGQ==}
+  '@supabase/cli-linux-x64-musl@3.6.0':
+    resolution: {integrity: sha512-amVh5/eFNuPBzaprpJprjPTQHGfpHKsNcJgycRH+X8O2SoNDISx4f07wLY2mNwF3RILCkLyUwBfN/QeO7hBMow==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@supabase/cli-linux-x64@3.5.0':
-    resolution: {integrity: sha512-CtKVw0N6TcChxEzMig2n8VW4n5OTIesb8Drk4GWraTwF0qQ7xIv1ntpazMposrnZVF4FnKghOpE+4LSpOTnLUA==}
+  '@supabase/cli-linux-x64@3.6.0':
+    resolution: {integrity: sha512-/At/BWXOj8WdUu8jISetZDCmds1pjHOO/45sA4pprXRBjxpQ5GEZoAvIVlsyV1P2aXYaql/iQcygc9gEa0drDQ==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@supabase/cli-windows-arm64@3.5.0':
-    resolution: {integrity: sha512-qbtoxhFV+LSzHQ1T6v79623blEI9lE0qPMvWAuibPFpievEegkRWMutqgTMJciTZ2wxYuWz+WOob8djTfaJ0uA==}
+  '@supabase/cli-windows-arm64@3.6.0':
+    resolution: {integrity: sha512-GyVs+01UuegA+wNCRP0XAadCY5OXHt/Fbs6Xh5EJB78oiNWQSm76q5dY4idC62BcTdbKBuMyJImQOQbb8bwRxQ==}
     cpu: [arm64]
     os: [win32]
 
-  '@supabase/cli-windows-x64@3.5.0':
-    resolution: {integrity: sha512-eGo9tnvL3Fqihy8JfZYMAgyGjKJMqo84hT63+QN4RiwYaF04SD7l4RUrPf9TPozMWtRMvyrNHjb4EeWBv70C5g==}
+  '@supabase/cli-windows-x64@3.6.0':
+    resolution: {integrity: sha512-BrBikpCrO1dChq+nBTVz/wMH1zumfWMbAQ/tZMvyrAAD9WGkkefckI0Bqjpy/WLimy/BfrAKrF5eKp7u2sKAnw==}
     cpu: [x64]
     os: [win32]
 
@@ -942,8 +942,8 @@ packages:
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
 
-  amqplib@2.4.3:
-    resolution: {integrity: sha512-WWdpwphKYa2UxVYXqN1QjBdgs5j7pcGPmmLqz+wcvyRdp7bsM+SWP17wMFvYepziVseGLutYsvlV7tnjg/9W0Q==}
+  amqplib@2.4.4:
+    resolution: {integrity: sha512-IY11nvnVG1rGFqWt6Wb6HST5DjEF0lkstjqonhyfVFn4ASsQwcAqPUdgP0lpCxHRYU8w+BaVz8ZCqkxrhrnI4Q==}
     engines: {node: '>=18'}
 
   ansi-regex@5.0.1:
@@ -1411,8 +1411,8 @@ packages:
   ecdsa-sig-formatter@1.0.11:
     resolution: {integrity: sha512-nagl3RYrbNv6kQkeJIpt6NJZy8twLB/2vtz6yN9Z4vRKHN4/QZJIEbqohALSgwKdnksuY3k5Addp5lg8sVoVcQ==}
 
-  eciesjs@0.5.0:
-    resolution: {integrity: sha512-s0J9SEVYAEPg7J63GFMApLYzPH9VNIQIyC6s15JpnqVc0TqcKWdbgFlnAweEBRyMmko2dcs2sfC83Hj4J43tuA==}
+  eciesjs@0.5.1:
+    resolution: {integrity: sha512-R//x3vBdz/DKK/wyuF9WFzsRK7D1Ak3jRErqIdXI4aF5R9F/KiJaBW7THG/pl1nfRL58cI+Cj6W7T0e0Y9lsCw==}
     engines: {bun: '>=1', deno: '>=2.7.10', node: '>=16'}
 
   editorconfig@1.0.7:
@@ -1496,8 +1496,8 @@ packages:
     resolution: {integrity: sha512-TtpcNJ3XAzx3Gq8sWRzJaVajRs0uVxA2YAkdb1jm2YkPz4G6egUFAyA3n5vtEIZefPk5Wa4UXbKuS5fKkJWdgA==}
     engines: {node: '>=10'}
 
-  eslint-config-prettier@10.1.9:
-    resolution: {integrity: sha512-JnOR0K4u67CWOiSS3vaduGlLUWS32lGiyglMIV6AyvK9DBRpS+QhR2ESKaUe2eWGRsdVmrxy77yaOk2hzDa4Bg==}
+  eslint-config-prettier@10.2.0:
+    resolution: {integrity: sha512-cHIX3FC55lfB6ZTW6Gim/z4/y5kXu+GMGvlU8TJ6QzZFMs3M4SPiUvTx1jp8F7lE/hPv0pXAB3J7AcBo/DINvA==}
     hasBin: true
     peerDependencies:
       eslint: '>=7.0.0'
@@ -1634,8 +1634,8 @@ packages:
     resolution: {integrity: sha512-BhC+hbc5lIVjygr840n5DEkW3MQq7H9o+mc1/N7Z5uIiCFVyESLL5DIE7LNq4CYUNxy+XjA+3jRrL/h0Kt2xcg==}
     engines: {node: '>=16.9.0'}
 
-  express-rate-limit@8.7.5:
-    resolution: {integrity: sha512-wi+v38cx2EqD0JnhE/e74o5tFqKWUOAPFJIgyEiqJ8v2MNpoOAA3kI2hXYOI+YM+HE5yqbdAlVxm2GqOIeYOgA==}
+  express-rate-limit@8.7.6:
+    resolution: {integrity: sha512-dJhOEVq65pkGdDvM1sw/w8FbZTC+zvbfK53sW/7wXLnIaNw6p9lD9R5jz87T1XAyOKrxU8ICDlibW9VvlZ9p4Q==}
     engines: {node: '>= 16'}
     peerDependencies:
       express: '>= 4.11'
@@ -2070,8 +2070,8 @@ packages:
     resolution: {integrity: sha512-iUivApKYw5GpZmq2Sy6El99j7noo8QSUFZlyQtr3HCkosC/b5wKF6/Y3teiHIlaM8WI38sAT3P+51rB0lhAhJA==}
     engines: {node: '>= 20'}
 
-  jose@6.2.17:
-    resolution: {integrity: sha512-wOuK9V1yujQFH5S0ZWmLcDZN7+IKh9bUCC2ZPCf2HDlol3WWHy+PPyNjEI75FXRLMp3vDKQcupP59xhVU95hcg==}
+  jose@6.3.1:
+    resolution: {integrity: sha512-mk93iX+xGxYGLrE4ClUZQ7ejfBIr6BO8ZZJ0/sFHlMAA1lJJRkVTN1eOOf+OWHvX6d0yEAixxyPOE7P6oZhOEg==}
 
   joycon@3.1.1:
     resolution: {integrity: sha512-34wB/Y7MW7bzjKRjUKTa46I2Z7eV62Rkhva+KkopW7Qvv/OSWBqvkSY7vusOPrNuZcUG3tApvdVgNB8POj3SPw==}
@@ -2095,8 +2095,8 @@ packages:
     resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
     hasBin: true
 
-  js-yaml@5.5.0:
-    resolution: {integrity: sha512-paNr4LFIFPjeeSmwNYdrb8FafLLG/Cr2Af3GjbsHJ5CxIjH4r0c2emlmRdAtpPAieP1gRVzk6buBbVP5gBMGAg==}
+  js-yaml@5.6.0:
+    resolution: {integrity: sha512-fF1WnlbTX3gxmLf3gjj8qXnXFVMA1E7UcYQeUhI+FwyvAVE5kxaGqJWBIqBVyyxItIGfo3wU3xRzBJxR6iSG1g==}
     hasBin: true
 
   jsep@1.6.0:
@@ -2236,8 +2236,8 @@ packages:
   lines-and-columns@1.2.4:
     resolution: {integrity: sha512-7ylylesZQ/PV29jhEDl3Ufjo6ZX7gCqJr5F7PKrqc93v7fzSymt1BpwEU8nAUXs8qzzvqhbjhK5QZg6Mt/HkBg==}
 
-  lint-staged@17.6.3:
-    resolution: {integrity: sha512-MuBskhLFmGK37UlEVMRS5GrMEE3lDZsnCuI9jF0zlxJ+sTSeNiTKaPcx3ewVmAHYXQmrQZapeVuC1RMpDARWsQ==}
+  lint-staged@17.7.0:
+    resolution: {integrity: sha512-Sd6NxkMgy7tSRicpCTSUWxnE6gIdAdaZvHGqo/AVlhkosx5YbN+TGAY5Vz8qMn/4KKTceXRQidrkYd6paMybRw==}
     engines: {node: '>=22.22.1'}
     hasBin: true
 
@@ -3003,8 +3003,8 @@ packages:
     resolution: {integrity: sha512-1tB5mhVo7U+ETBKNf92xT4hrQa3pm0MZ0PQvuDnWgAAGHDsfp4lPSpiS6psrSiet87wyGPh9ft6wmhOMQ0hDiw==}
     engines: {node: '>=14.16'}
 
-  supabase@3.5.0:
-    resolution: {integrity: sha512-jYB6vOVw5NSOlW8Hs0jXzjfe6p5gbmd0JaTzerST+CKqocB+uOfeT+ftVNjS9h7ykMq3emH51ueoAfG6K8jKWA==}
+  supabase@3.6.0:
+    resolution: {integrity: sha512-xgIqd8Tpvmd3ixT+0nhSy9j5R5NHCC+Jyx8kghoLVhNZIpcJ2djgvVT+y/e3UxqJBl6HMu/BcMSGMXNbC+y07A==}
     hasBin: true
 
   superagent@10.4.2:
@@ -3548,7 +3548,7 @@ snapshots:
 
   '@conventional-changelog/template@1.4.1': {}
 
-  '@ecies/ciphers@0.2.6(@noble/ciphers@1.3.0)':
+  '@ecies/ciphers@0.2.7(@noble/ciphers@1.3.0)':
     dependencies:
       '@noble/ciphers': 1.3.0
 
@@ -3749,7 +3749,7 @@ snapshots:
 
   '@protobufjs/utf8@1.1.2': {}
 
-  '@redocly/cli@2.87.0': {}
+  '@redocly/cli@2.90.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.19':
     optional: true
@@ -4097,28 +4097,28 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  '@supabase/cli-darwin-arm64@3.5.0':
+  '@supabase/cli-darwin-arm64@3.6.0':
     optional: true
 
-  '@supabase/cli-darwin-x64@3.5.0':
+  '@supabase/cli-darwin-x64@3.6.0':
     optional: true
 
-  '@supabase/cli-linux-arm64-musl@3.5.0':
+  '@supabase/cli-linux-arm64-musl@3.6.0':
     optional: true
 
-  '@supabase/cli-linux-arm64@3.5.0':
+  '@supabase/cli-linux-arm64@3.6.0':
     optional: true
 
-  '@supabase/cli-linux-x64-musl@3.5.0':
+  '@supabase/cli-linux-x64-musl@3.6.0':
     optional: true
 
-  '@supabase/cli-linux-x64@3.5.0':
+  '@supabase/cli-linux-x64@3.6.0':
     optional: true
 
-  '@supabase/cli-windows-arm64@3.5.0':
+  '@supabase/cli-windows-arm64@3.6.0':
     optional: true
 
-  '@supabase/cli-windows-x64@3.5.0':
+  '@supabase/cli-windows-x64@3.6.0':
     optional: true
 
   '@supabase/functions-js@2.120.0':
@@ -4302,7 +4302,7 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
-  amqplib@2.4.3: {}
+  amqplib@2.4.4: {}
 
   ansi-regex@5.0.1: {}
 
@@ -4802,9 +4802,9 @@ snapshots:
     dependencies:
       safe-buffer: 5.2.1
 
-  eciesjs@0.5.0:
+  eciesjs@0.5.1:
     dependencies:
-      '@ecies/ciphers': 0.2.6(@noble/ciphers@1.3.0)
+      '@ecies/ciphers': 0.2.7(@noble/ciphers@1.3.0)
       '@noble/ciphers': 1.3.0
       '@noble/curves': 1.9.7
       '@noble/hashes': 1.8.0
@@ -4947,7 +4947,7 @@ snapshots:
 
   escape-string-regexp@4.0.0: {}
 
-  eslint-config-prettier@10.1.9(eslint@10.16.0(jiti@2.7.0)(supports-color@5.5.0)):
+  eslint-config-prettier@10.2.0(eslint@10.16.0(jiti@2.7.0)(supports-color@5.5.0)):
     dependencies:
       eslint: 10.16.0(jiti@2.7.0)(supports-color@5.5.0)
 
@@ -5111,7 +5111,7 @@ snapshots:
 
   expr-eval-fork@3.0.3: {}
 
-  express-rate-limit@8.7.5(express@5.3.0(supports-color@5.5.0))(supports-color@5.5.0):
+  express-rate-limit@8.7.6(express@5.3.0(supports-color@5.5.0))(supports-color@5.5.0):
     dependencies:
       debug: 4.4.3(supports-color@5.5.0)
       express: 5.3.0(supports-color@5.5.0)
@@ -5571,7 +5571,7 @@ snapshots:
       '@hapi/topo': 6.0.2
       '@standard-schema/spec': 1.1.0
 
-  jose@6.2.17: {}
+  jose@6.3.1: {}
 
   joycon@3.1.1: {}
 
@@ -5593,7 +5593,7 @@ snapshots:
     dependencies:
       argparse: 2.0.1
 
-  js-yaml@5.5.0:
+  js-yaml@5.6.0:
     dependencies:
       argparse: 3.0.4
 
@@ -5717,7 +5717,7 @@ snapshots:
 
   lines-and-columns@1.2.4: {}
 
-  lint-staged@17.6.3:
+  lint-staged@17.7.0:
     dependencies:
       picomatch: 4.0.7
       string-argv: 0.4.0
@@ -6563,19 +6563,19 @@ snapshots:
 
   strip-json-comments@5.0.3: {}
 
-  supabase@3.5.0:
+  supabase@3.6.0:
     dependencies:
-      eciesjs: 0.5.0
-      jose: 6.2.17
+      eciesjs: 0.5.1
+      jose: 6.3.1
     optionalDependencies:
-      '@supabase/cli-darwin-arm64': 3.5.0
-      '@supabase/cli-darwin-x64': 3.5.0
-      '@supabase/cli-linux-arm64': 3.5.0
-      '@supabase/cli-linux-arm64-musl': 3.5.0
-      '@supabase/cli-linux-x64': 3.5.0
-      '@supabase/cli-linux-x64-musl': 3.5.0
-      '@supabase/cli-windows-arm64': 3.5.0
-      '@supabase/cli-windows-x64': 3.5.0
+      '@supabase/cli-darwin-arm64': 3.6.0
+      '@supabase/cli-darwin-x64': 3.6.0
+      '@supabase/cli-linux-arm64': 3.6.0
+      '@supabase/cli-linux-arm64-musl': 3.6.0
+      '@supabase/cli-linux-x64': 3.6.0
+      '@supabase/cli-linux-x64-musl': 3.6.0
+      '@supabase/cli-windows-arm64': 3.6.0
+      '@supabase/cli-windows-x64': 3.6.0
 
   superagent@10.4.2(supports-color@5.5.0):
     dependencies:
