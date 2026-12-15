@@ -7,5 +7,14 @@ describe('IAuthService interface', () => {
     await expect(service.registerUser({})).rejects.toThrow('Method not implemented');
     await expect(service.loginUser({})).rejects.toThrow('Method not implemented');
     await expect(service.emailExists('a@b.com')).rejects.toThrow('Method not implemented');
+    await expect(service.requestPasswordRecovery('a@b.com')).rejects.toThrow(
+      'Method not implemented'
+    );
+    await expect(service.verifyRecoveryToken({ type: 'recovery' })).rejects.toThrow(
+      'Method not implemented'
+    );
+    await expect(service.updateUserPassword('user-1', 'secret')).rejects.toThrow(
+      'Method not implemented'
+    );
   });
 });

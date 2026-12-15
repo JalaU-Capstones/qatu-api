@@ -5,28 +5,70 @@ import {
 import { verifyCsrfToken } from '../../infrastructure/auth/csrfHelper.js';
 
 /**
- * Paths that are exempt from CSRF enforcement. These are the auth endpoints
- * declared in `components/parameters/csrf-token.yaml`:
- *   - POST /v1/auth/login
+ * Explicit CSRF allowlist. These are the only auth endpoints declared exempt in
+ * `components/parameters/csrf-token.yaml`:
+ *
  *   - POST /v1/auth/register
+ *   - POST /v1/auth/login
  *   - POST /v1/auth/refresh
  *   - POST /v1/auth/logout
+ *   - POST /v1/auth/oauth/exchange
+ *   - POST /v1/auth/forgot-password
+ *   - POST /v1/auth/recovery/exchange
  *
- * Any request whose path starts with the prefix below is exempt. This is a
- * prefix match, so future auth endpoints added under `/v1/auth/` are
- * automatically exempt. If a future auth endpoint mutates sensitive state and
- * should be CSRF-protected, document the exception explicitly here.
+ * Everything else — including `POST /v1/auth/reset-password` — MUST present a
+ * valid `X-CSRF-Token`. This is an exact-match allowlist on purpose: a prefix
+ * exemption for `/v1/auth/` would silently leave future auth mutations
+ * unprotected.
  */
-const AUTH_PATH_PREFIX = '/v1/auth/';
+const CSRF_EXEMPT_PATHS = new Set([
+  '/v1/auth/register',
+  '/v1/auth/login',
+  '/v1/auth/refresh',
+  '/v1/auth/logout',
+  '/v1/auth/oauth/exchange',
+  '/v1/auth/forgot-password',
+  '/v1/auth/recovery/exchange',
+]);
 
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
+
+/**
+ * Removes trailing slashes in a single linear pass. A regex such as `/\/+$/`
+ * is safe in theory but is reported as a ReDoS hotspot by static analysis, so
+ * this helper scans for the last non-slash index and slices once.
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+function trimTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47 /* '/' */) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
+/**
+ * Resolves the operational request path. Express exposes only the mount-relative
+ * `req.path` inside routers, so `req.baseUrl` is prepended when needed.
+ *
+ * @param {import('express').Request} req
+ * @returns {string}
+ */
+function resolveRequestPath(req) {
+  const path = typeof req.path === 'string' ? req.path : '';
+  if (path.startsWith('/v1/auth/')) return path;
+  const baseUrl = typeof req.baseUrl === 'string' ? req.baseUrl : '';
+  return trimTrailingSlashes(`${baseUrl}${path}`) || path;
+}
 
 /**
  * Express middleware enforcing the double-submit CSRF pattern.
  *
  * Skip logic (in order):
  *  1. Non-mutating method (GET/HEAD/OPTIONS) → skip
- *  2. Path under `/v1/auth/` → skip (auth endpoints are exempt per contract)
+ *  2. Path in the explicit allowlist → skip (declared exempt per contract)
  *  3. No `access_token` cookie → skip (Bearer or unauthenticated request;
  *     neither can be CSRF'd because they require explicit headers/code)
  *
@@ -45,8 +87,8 @@ export function csrfMiddleware(req, res, next) {
   // 1. Non-mutating methods are exempt.
   if (!MUTATING_METHODS.has(req.method)) return next();
 
-  // 2. Auth endpoints are exempt per the OpenAPI contract.
-  if (typeof req.path === 'string' && req.path.startsWith(AUTH_PATH_PREFIX)) {
+  // 2. Only the explicitly allowlisted auth endpoints are exempt.
+  if (CSRF_EXEMPT_PATHS.has(resolveRequestPath(req))) {
     return next();
   }
 

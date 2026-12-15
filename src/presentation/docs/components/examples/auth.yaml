@@ -175,3 +175,52 @@ OAuthExchangeResponse:
           created_at: '2026-10-01T00:00:00.000Z'
     meta:
       timestamp: '2026-10-31T20:00:00.000Z'
+
+ForgotPasswordRequest:
+  summary: Password recovery request
+  description: Generic request that never reveals whether the email exists.
+  value:
+    email: 'buyer@example.com'
+
+ForgotPasswordResponse:
+  summary: Generic password recovery acknowledgement
+  description: |
+    Always returned with `200`, whether or not the email is registered.
+    The `recovery_mode` cookie is NOT set here; only the exchange endpoint
+    establishes a recovery session.
+  value:
+    data:
+      message: 'Si el correo electrónico está registrado, recibirás un enlace para restablecer tu contraseña.'
+    meta:
+      timestamp: '2026-12-15T12:00:00.000Z'
+
+ExchangeRecoveryRequest:
+  summary: Recovery credential handoff from the SPA callback
+  value:
+    token_hash: 'example-recovery-token-hash-value'
+    type: 'recovery'
+
+ExchangeRecoveryResponse:
+  summary: Recovery session established
+  description: |
+    Sets `access_token`, `refresh_token`, `csrf_token` and `recovery_mode`.
+    The recovery session only authorizes `POST /v1/auth/reset-password`.
+  value:
+    data:
+      recovery: true
+    meta:
+      timestamp: '2026-12-15T12:00:00.000Z'
+
+ResetPasswordRequest:
+  summary: New password for a recovery session
+  value:
+    new_password: 'NewStrongPassword456!'
+    confirm_password: 'NewStrongPassword456!'
+
+ResetPasswordResponse:
+  summary: Password updated and recovery session cleared
+  value:
+    data:
+      message: 'Password updated successfully. Please sign in with your new password.'
+    meta:
+      timestamp: '2026-12-15T12:00:00.000Z'

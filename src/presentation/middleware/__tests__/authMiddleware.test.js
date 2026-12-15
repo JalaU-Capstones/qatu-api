@@ -349,4 +349,89 @@ describe('authMiddleware', () => {
       expect(next).toHaveBeenCalledOnce();
     });
   });
+
+  describe('recovery session restriction (ADR-022)', () => {
+    it('rejects GET /v1/auth/me when recovery_mode=1 is present', async () => {
+      supabase.auth.getUser.mockResolvedValueOnce(supabaseUser({ id: 'u-recovery' }));
+      req.cookies = { access_token: 'recovery-access', recovery_mode: '1' };
+      req.method = 'GET';
+      req.originalUrl = '/v1/auth/me';
+      req.path = '/me';
+
+      await authMiddleware(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          error: expect.objectContaining({ code: 'RECOVERY_SESSION_RESTRICTED' }),
+        })
+      );
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['/v1/orders', 'POST', '/orders'],
+      ['/v1/cart', 'GET', '/cart'],
+      ['/v1/auth/logout', 'POST', '/logout'],
+    ])('rejects %s with a recovery session', async (originalUrl, method, path) => {
+      supabase.auth.getUser.mockResolvedValueOnce(supabaseUser({ id: 'u-recovery' }));
+      req.cookies = { access_token: 'recovery-access', recovery_mode: '1' };
+      req.method = method;
+      req.originalUrl = originalUrl;
+      req.path = path;
+
+      await authMiddleware(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('allows POST /v1/auth/reset-password with a recovery session', async () => {
+      supabase.auth.getUser.mockResolvedValueOnce(supabaseUser({ id: 'u-recovery' }));
+      req.cookies = { access_token: 'recovery-access', recovery_mode: '1' };
+      req.method = 'POST';
+      req.originalUrl = '/v1/auth/reset-password?from=email';
+      req.path = '/reset-password';
+
+      await authMiddleware(req, res, next);
+
+      expect(next).toHaveBeenCalledOnce();
+      expect(res.status).not.toHaveBeenCalled();
+    });
+
+    it('allows the router-relative reset path when baseUrl is unavailable', async () => {
+      supabase.auth.getUser.mockResolvedValueOnce(supabaseUser({ id: 'u-recovery' }));
+      req.cookies = { access_token: 'recovery-access', recovery_mode: '1' };
+      req.method = 'POST';
+      req.path = '/reset-password';
+
+      await authMiddleware(req, res, next);
+
+      expect(next).toHaveBeenCalledOnce();
+    });
+
+    it('rejects recovery sessions on non-POST reset-password requests', async () => {
+      supabase.auth.getUser.mockResolvedValueOnce(supabaseUser({ id: 'u-recovery' }));
+      req.cookies = { access_token: 'recovery-access', recovery_mode: '1' };
+      req.method = 'GET';
+      req.originalUrl = '/v1/auth/reset-password';
+      req.path = '/reset-password';
+
+      await authMiddleware(req, res, next);
+
+      expect(res.status).toHaveBeenCalledWith(403);
+    });
+
+    it('does not restrict normal sessions that lack recovery_mode', async () => {
+      supabase.auth.getUser.mockResolvedValueOnce(supabaseUser({ id: 'u-normal' }));
+      req.cookies = { access_token: 'normal-access', recovery_mode: '0' };
+      req.method = 'GET';
+      req.originalUrl = '/v1/auth/me';
+      req.path = '/me';
+
+      await authMiddleware(req, res, next);
+
+      expect(next).toHaveBeenCalledOnce();
+    });
+  });
 });

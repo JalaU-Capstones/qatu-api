@@ -1,11 +1,14 @@
 import express, { Router } from 'express';
 import { ExchangeOAuthTokenUseCase } from '../../application/use-cases/ExchangeOAuthTokenUseCase.js';
+import { ExchangeRecoveryTokenUseCase } from '../../application/use-cases/ExchangeRecoveryTokenUseCase.js';
 import { GetCurrentUserUseCase } from '../../application/use-cases/GetCurrentUserUseCase.js';
 import { LoginUseCase } from '../../application/use-cases/LoginUseCase.js';
 import { LogoutUseCase } from '../../application/use-cases/LogoutUseCase.js';
 import { RecordAuditEventUseCase } from '../../application/use-cases/RecordAuditEventUseCase.js';
 import { RefreshSessionUseCase } from '../../application/use-cases/RefreshSessionUseCase.js';
 import { RegisterBuyerUseCase } from '../../application/use-cases/RegisterBuyerUseCase.js';
+import { RequestPasswordRecoveryUseCase } from '../../application/use-cases/RequestPasswordRecoveryUseCase.js';
+import { ResetPasswordUseCase } from '../../application/use-cases/ResetPasswordUseCase.js';
 import { SupabaseAuthService } from '../../infrastructure/auth/SupabaseAuthService.js';
 import { supabase } from '../../infrastructure/config/supabase.js';
 import { AuditFileSink } from '../../infrastructure/logging/AuditFileSink.js';
@@ -14,11 +17,15 @@ import { ProfileRepository } from '../../infrastructure/persistence/repositories
 import { AuthController } from '../controllers/AuthController.js';
 import { OAuthController } from '../controllers/OAuthController.js';
 import { authMiddleware } from '../middleware/authMiddleware.js';
+import { csrfMiddleware } from '../middleware/csrfMiddleware.js';
 import { createRefreshLimiter, oauthExchangeLimiter } from '../middleware/rateLimiter.js';
 import { validateRequest } from '../middleware/validateRequest.js';
+import { exchangeRecoverySchema } from '../validators/exchangeRecoverySchema.js';
+import { forgotPasswordSchema } from '../validators/forgotPasswordSchema.js';
 import { loginSchema } from '../validators/LoginSchema.js';
 import { oauthExchangeSchema } from '../validators/oauthExchangeSchema.js';
 import { registerSchema } from '../validators/registerSchema.js';
+import { resetPasswordSchema } from '../validators/resetPasswordSchema.js';
 
 export function createAuthRouter({
   authService = new SupabaseAuthService({ client: supabase }),
@@ -32,6 +39,9 @@ export function createAuthRouter({
   logoutUseCase,
   exchangeOAuthTokenUseCase,
   recordAuditEventUseCase,
+  requestPasswordRecoveryUseCase,
+  exchangeRecoveryTokenUseCase,
+  resetPasswordUseCase,
   authController,
   oauthController,
 } = {}) {
@@ -77,6 +87,24 @@ export function createAuthRouter({
       profileRepository,
     });
 
+  const requestPasswordRecoveryUC =
+    requestPasswordRecoveryUseCase ||
+    new RequestPasswordRecoveryUseCase({
+      authService,
+    });
+
+  const exchangeRecoveryUC =
+    exchangeRecoveryTokenUseCase ||
+    new ExchangeRecoveryTokenUseCase({
+      authService,
+    });
+
+  const resetPasswordUC =
+    resetPasswordUseCase ||
+    new ResetPasswordUseCase({
+      authService,
+    });
+
   // Wire up audit recording — default to real sinks; allow injection for tests
   const auditRepoInstance = auditLogRepository || new AuditLogRepository();
   const auditSinkInstance = auditFileSink !== undefined ? auditFileSink : new AuditFileSink();
@@ -96,6 +124,9 @@ export function createAuthRouter({
       refreshSessionUseCase: refreshSessionUC,
       logoutUseCase: logoutUC,
       recordAuditEventUseCase: recordAuditUC,
+      requestPasswordRecoveryUseCase: requestPasswordRecoveryUC,
+      exchangeRecoveryTokenUseCase: exchangeRecoveryUC,
+      resetPasswordUseCase: resetPasswordUC,
     });
 
   const oauthCtrl =
@@ -133,6 +164,26 @@ export function createAuthRouter({
 
   // GET /v1/auth/me — perfil del usuario autenticado (requiere authMiddleware)
   router.get('/me', authMiddleware, (req, res, next) => controller.me(req, res, next));
+
+  // POST /v1/auth/forgot-password — solicitud genérica de recuperación (ADR-022).
+  // Rate limiting dedicado (email bombing) se aplica en app.js.
+  router.post('/forgot-password', validateRequest(forgotPasswordSchema), (req, res, next) =>
+    controller.forgotPassword(req, res, next)
+  );
+
+  // POST /v1/auth/recovery/exchange — verifica server-side el token de recuperación.
+  router.post('/recovery/exchange', validateRequest(exchangeRecoverySchema), (req, res, next) =>
+    controller.exchangeRecovery(req, res, next)
+  );
+
+  // POST /v1/auth/reset-password — sesión de recuperación + CSRF obligatorio.
+  router.post(
+    '/reset-password',
+    authMiddleware,
+    csrfMiddleware,
+    validateRequest(resetPasswordSchema),
+    (req, res, next) => controller.resetPassword(req, res, next)
+  );
 
   return router;
 }

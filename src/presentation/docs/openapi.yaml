@@ -10,7 +10,8 @@ info:
     **Versioning:** URL-based (`/v1`).
     **Security Headers:** All responses include Helmet hardening headers (`Content-Security-Policy`, `Strict-Transport-Security`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`).
     **Rate Limits:**
-    - **Auth endpoints** (`/v1/auth/register`, `/v1/auth/login`, `/v1/auth/logout`, `/v1/auth/oauth/exchange`): **10 requests/minute** per IP.
+    - **Auth endpoints** (`/v1/auth/register`, `/v1/auth/login`, `/v1/auth/logout`, `/v1/auth/oauth/exchange`, `/v1/auth/recovery/exchange`): **10 requests/minute** per IP.
+    - **Password recovery** (`POST /v1/auth/forgot-password`): **5 requests/15 minutes** per IP (dedicated anti-email-bombing bucket).
     - **Public endpoints** (`/v1/categories`, `GET /v1/products`, `GET /v1/profiles/{id}`, `/v1/auth/refresh`): **100 requests/minute** per IP.
     - **Authenticated endpoints** (`/v1/cart`, `/v1/orders`, `/v1/conversations`, `/v1/seller/*`, `/v1/seller-applications`, `/v1/admin/*`, `/v1/auth/me`, `/v1/profiles/me`): **1000 requests/minute**.
 
@@ -40,7 +41,7 @@ security:
 
 tags:
   - name: auth
-    description: Registration, login, and current user.
+    description: Registration, login, session refresh, current user, and password recovery (ADR-022).
   - name: profiles
     description: User profiles.
   - name: seller-applications
@@ -92,6 +93,15 @@ paths:
 
   /auth/oauth/exchange:
     $ref: './paths/auth.yaml#/oauthExchange'
+
+  /auth/forgot-password:
+    $ref: './paths/auth.yaml#/forgotPassword'
+
+  /auth/recovery/exchange:
+    $ref: './paths/auth.yaml#/exchangeRecovery'
+
+  /auth/reset-password:
+    $ref: './paths/auth.yaml#/resetPassword'
 
   # ── Profiles ─────────────────────────────────────────────────────────────────
   /profiles/{id}:

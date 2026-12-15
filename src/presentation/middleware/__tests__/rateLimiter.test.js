@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createAuthenticatedLimiter,
   createAuthLimiter,
+  createForgotPasswordLimiter,
   createPublicLimiter,
   createRateLimiter,
   createRefreshLimiter,
@@ -97,5 +98,36 @@ describe('rateLimiter middleware', () => {
     expect(refreshRes.headers['x-ratelimit-limit']).toBe('100');
 
     expect(typeof oauthExchangeLimiter).toBe('function');
+  });
+
+  it('exposes a dedicated forgot-password budget (5 per 15 min)', async () => {
+    expect(RATE_LIMITS.FORGOT_PASSWORD_WINDOW_MS).toBe(900_000);
+    expect(RATE_LIMITS.FORGOT_PASSWORD_MAX).toBe(5);
+
+    const app = buildTestApp(createForgotPasswordLimiter());
+
+    for (let i = 0; i < 5; i += 1) {
+      const res = await request(app).post('/test');
+      expect(res.status).toBe(200);
+      expect(res.headers['x-ratelimit-limit']).toBe('5');
+    }
+
+    const blocked = await request(app).post('/test');
+    expect(blocked.status).toBe(429);
+    expect(blocked.body.error.code).toBe('TOO_MANY_REQUESTS');
+    expect(blocked.body.error.message).toBe(
+      'Too many password recovery requests. Please try again later.'
+    );
+  });
+
+  it('skips /forgot-password in the shared auth limiter (dedicated bucket owns it)', async () => {
+    const app = express();
+    const authLimiter = createAuthLimiter();
+    app.post('/forgot-password', authLimiter, (_req, res) => res.json({ ok: true }));
+
+    for (let i = 0; i < 12; i += 1) {
+      const res = await request(app).post('/forgot-password');
+      expect(res.status).toBe(200);
+    }
   });
 });
