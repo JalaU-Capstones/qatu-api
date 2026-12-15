@@ -4,8 +4,24 @@ import { env } from '../config/env.js';
 
 const DEFAULT_FRONTEND_URL = 'http://localhost:5173';
 
+/**
+ * Removes trailing slashes in a single linear pass. A regex such as `/\/+$/`
+ * is safe in theory but is reported as a ReDoS hotspot by static analysis, so
+ * this helper scans for the last non-slash index and slices once.
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+function trimTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47 /* '/' */) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
 function buildRecoveryRedirect(frontendUrl) {
-  const base = (frontendUrl || DEFAULT_FRONTEND_URL).replace(/\/+$/, '');
+  const base = trimTrailingSlashes(frontendUrl || DEFAULT_FRONTEND_URL);
   return `${base}/reset-password`;
 }
 

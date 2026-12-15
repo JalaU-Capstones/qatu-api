@@ -34,6 +34,22 @@ const CSRF_EXEMPT_PATHS = new Set([
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
 /**
+ * Removes trailing slashes in a single linear pass. A regex such as `/\/+$/`
+ * is safe in theory but is reported as a ReDoS hotspot by static analysis, so
+ * this helper scans for the last non-slash index and slices once.
+ *
+ * @param {string} value
+ * @returns {string}
+ */
+function trimTrailingSlashes(value) {
+  let end = value.length;
+  while (end > 0 && value.charCodeAt(end - 1) === 47 /* '/' */) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
+
+/**
  * Resolves the operational request path. Express exposes only the mount-relative
  * `req.path` inside routers, so `req.baseUrl` is prepended when needed.
  *
@@ -44,7 +60,7 @@ function resolveRequestPath(req) {
   const path = typeof req.path === 'string' ? req.path : '';
   if (path.startsWith('/v1/auth/')) return path;
   const baseUrl = typeof req.baseUrl === 'string' ? req.baseUrl : '';
-  return `${baseUrl}${path}`.replace(/\/+$/, '') || path;
+  return trimTrailingSlashes(`${baseUrl}${path}`) || path;
 }
 
 /**
